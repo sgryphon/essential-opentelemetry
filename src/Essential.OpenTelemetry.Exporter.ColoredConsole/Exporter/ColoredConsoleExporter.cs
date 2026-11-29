@@ -2,7 +2,7 @@
 
 namespace Essential.OpenTelemetry.Exporter;
 
-public abstract class ColoredConsoleExporter<T> : BaseExporter<T>
+internal abstract class ColoredConsoleExporter<T> : BaseExporter<T>
     where T : class
 {
     protected ColoredConsoleOptions Options { get; private set; }

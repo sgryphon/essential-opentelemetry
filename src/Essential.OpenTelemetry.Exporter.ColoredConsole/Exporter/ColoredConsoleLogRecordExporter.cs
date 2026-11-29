@@ -13,7 +13,7 @@ namespace Essential.OpenTelemetry.Exporter;
 /// Default format is:
 /// "[Timestamp] [SeverityRange] [EventName] [TraceId][-SpanId]]: [Body]".
 /// </remarks>
-public class ColoredConsoleLogRecordExporter : ColoredConsoleExporter<LogRecord>
+internal sealed class ColoredConsoleLogRecordExporter : ColoredConsoleExporter<LogRecord>
 {
     private const ConsoleColor MessageForeground = ConsoleColor.White;
     private const ConsoleColor MessageBackground = ConsoleColor.Black;

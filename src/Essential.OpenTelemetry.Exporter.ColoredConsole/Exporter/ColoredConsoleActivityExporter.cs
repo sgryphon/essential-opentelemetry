@@ -12,7 +12,7 @@ namespace Essential.OpenTelemetry.Exporter;
 /// Default format is:
 /// "[EndTimestamp] 'SPAN' ['ERROR'] [SpanName] [TraceId][-SpanId]] [DurationMilliseconds]".
 /// </remarks>
-public class ColoredConsoleActivityExporter : ColoredConsoleExporter<Activity>
+internal sealed class ColoredConsoleActivityExporter : ColoredConsoleExporter<Activity>
 {
     private const ConsoleColor SpanForeground = ConsoleColor.DarkCyan;
     private const ConsoleColor SpanBackground = ConsoleColor.Black;
