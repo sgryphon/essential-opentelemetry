@@ -2,7 +2,7 @@
   "editor.defaultFormatter": "EditorConfig.EditorConfig",
   "editor.formatOnSave": true,
   "dotnet.defaultSolution": "Essential.OpenTelemetry.slnx",
-  "python.formatting.provider": "black",
+"python.formatting.provider": "black",
   "[bicep]": {
     "editor.defaultFormatter": "ms-azuretools.vscode-bicep",
   },

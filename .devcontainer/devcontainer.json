@@ -1,54 +1,56 @@
 // For format details, see https://aka.ms/devcontainer.json. For config options, see the
 // README at: https://github.com/devcontainers/templates/tree/main/src/powershell
 {
-	"name": "DevContainer",
-	// Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
-	"image": "mcr.microsoft.com/devcontainers/base:trixie",
+  "name": "DevContainer",
+  // Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
+  "image": "mcr.microsoft.com/devcontainers/base:trixie",
 
-	"containerUser": "vscode",
-	
-	"features": {
-		"ghcr.io/devcontainers/features/powershell:2": {},
-        "ghcr.io/devcontainers/features/node:2.1.2": {},
-        "ghcr.io/devcontainers-extra/features/apt-packages:1": {
-            "packages": "openssl,libcap2-bin,iputils-ping,traceroute,iputils-tracepath,bind9-dnsutils"
-        }
-	},
+  "containerUser": "vscode",
 
-	"postCreateCommand": "sudo setcap cap_net_raw+p /usr/bin/ping && sudo chsh vscode -s \"$(which pwsh)\" && npm install -g @opencode/cli && npm install -g prettier",
+  "features": {
+    "ghcr.io/devcontainers/features/powershell:2": {},
+    "ghcr.io/devcontainers/features/dotnet:2": {
+      "version": "10.0",
+      // The exporter tests target .NET 8 and 9; Net60Console needs the final .NET 6 runtime.
+      "dotnetRuntimeVersions": "8.0, 9.0, 6.0.36"
+    },
+    "ghcr.io/devcontainers/features/node:2.1.2": {},
+    "ghcr.io/devcontainers-extra/features/apt-packages:1": {
+      "packages": "openssl,libcap2-bin,iputils-ping,traceroute,iputils-tracepath,bind9-dnsutils"
+    }
+  },
 
-	// Configure tool-specific properties.
-	"customizations": {
-		// Configure properties specific to VS Code.
-		"vscode": {
-			// Set *default* container specific settings.json values on container create.
-			"settings": { 
-				"terminal.integrated.defaultProfile.linux": "pwsh"
-			},
-			
-			// Add the IDs of extensions you want installed when the container is created.
-			"extensions": [
-				"ms-vscode.powershell",
-                "EditorConfig.EditorConfig",
-                "esbenp.prettier-vscode",
-				"sst-dev.opencode",
-				"anthropic.claude-code",
-				"ms-azuretools.vscode-bicep",
-				"ms-azuretools.vscode-azureresourcegroups",
-				"mhutchie.git-graph",
-				"jebbs.plantuml"
-			]
-		}
-	},
+  "postCreateCommand": "sudo setcap cap_net_raw+p /usr/bin/ping && sudo chsh vscode -s \"$(which pwsh)\" && npm install -g @opencode/cli && npm install -g prettier",
 
-	// Use 'forwardPorts' to make a list of ports inside the container available locally.
-	// "forwardPorts": [],
+  // Configure tool-specific properties.
+  "customizations": {
+    // Configure properties specific to VS Code.
+    "vscode": {
+      // Set *default* container specific settings.json values on container create.
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "pwsh"
+      },
 
-	// Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
-	"remoteUser": "vscode",
-	
-	"runArgs": [
-		"--cap-add=NET_RAW",
-		"--userns=keep-id:uid=1000,gid=1000"
-	]
+      // Add the IDs of extensions you want installed when the container is created.
+      "extensions": [
+        "ms-vscode.powershell",
+        "EditorConfig.EditorConfig",
+        "esbenp.prettier-vscode",
+        "sst-dev.opencode",
+        "anthropic.claude-code",
+        "ms-azuretools.vscode-bicep",
+        "ms-azuretools.vscode-azureresourcegroups",
+        "mhutchie.git-graph",
+        "jebbs.plantuml"
+      ]
+    }
+  },
+
+  // Use 'forwardPorts' to make a list of ports inside the container available locally.
+  // "forwardPorts": [],
+
+  // Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
+  "remoteUser": "vscode",
+
+  "runArgs": ["--cap-add=NET_RAW", "--userns=keep-id:uid=1000,gid=1000"]
 }
