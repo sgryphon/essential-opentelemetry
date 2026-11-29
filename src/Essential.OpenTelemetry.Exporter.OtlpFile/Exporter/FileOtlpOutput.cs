@@ -37,7 +37,7 @@ internal sealed class FileOtlpOutput : IOtlpOutput
             }
 
             if (
-                !double.IsFinite(options.Rotation.MaxMegabytes)
+                !IsFinite(options.Rotation.MaxMegabytes)
                 || options.Rotation.MaxMegabytes <= 0
                 || options.Rotation.MaxMegabytes >= OtlpFileRotationOptions.MaxMegabytesUpperBound
             )
@@ -58,22 +58,18 @@ internal sealed class FileOtlpOutput : IOtlpOutput
                 );
             }
 
-            if (
-                options.Rotation.MaxDays.HasValue
-                && (
-                    !double.IsFinite(options.Rotation.MaxDays.Value)
-                    || options.Rotation.MaxDays.Value < 0
-                )
-            )
+            if (options.Rotation.MaxDays is { } maxDays && (!IsFinite(maxDays) || maxDays < 0))
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(options),
-                    options.Rotation.MaxDays.Value,
+                    maxDays,
                     "Rotation MaxDays must be a finite non-negative number."
                 );
             }
         }
     }
+
+    private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
     /// <inheritdoc/>
     public void Write(byte[] buffer, int offset, int count)
