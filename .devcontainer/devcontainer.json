@@ -1,7 +1,7 @@
 // For format details, see https://aka.ms/devcontainer.json. For config options, see the
 // README at: https://github.com/devcontainers/templates/tree/main/src/powershell
 {
-  "name": "DevContainer",
+  "name": "Essential OpenTelemetry",
   // Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
   "image": "mcr.microsoft.com/devcontainers/base:trixie",
 
@@ -15,18 +15,13 @@
       "dotnetRuntimeVersions": "8.0, 9.0, 6.0.36"
     },
     "ghcr.io/devcontainers/features/node:2.1.2": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {},
     "ghcr.io/devcontainers-extra/features/apt-packages:1": {
       "packages": "openssl,libcap2-bin,iputils-ping,traceroute,iputils-tracepath,bind9-dnsutils"
     }
   },
 
-  // Sibling repositories needed inside the container
-  "mounts": [
-    "source=${localWorkspaceFolder}/../essential-logging,target=/workspaces/essential-logging,type=bind,consistency=cached",
-    "source=${localWorkspaceFolder}/../opentelemetry-dotnet-contrib,target=/workspaces/opentelemetry-dotnet-contrib,type=bind,consistency=cached"
-  ],
-
-  "postCreateCommand": "sudo setcap cap_net_raw+p /usr/bin/ping && sudo chsh vscode -s \"$(which pwsh)\" && npm install -g @opencode/cli && npm install -g prettier",
+  "postCreateCommand": "sudo setcap cap_net_raw+p /usr/bin/ping && sudo chsh vscode -s \"$(which pwsh)\" && npm install -g @opencode/cli && npm install -g prettier && dotnet tool restore && dotnet restore Essential.OpenTelemetry.slnx",
 
   // Configure tool-specific properties.
   "customizations": {
@@ -39,6 +34,9 @@
 
       // Add the IDs of extensions you want installed when the container is created.
       "extensions": [
+        "ms-dotnettools.csdevkit",
+        "ms-dotnettools.csharp",
+        "csharpier.csharpier-vscode",
         "ms-vscode.powershell",
         "EditorConfig.EditorConfig",
         "esbenp.prettier-vscode",
