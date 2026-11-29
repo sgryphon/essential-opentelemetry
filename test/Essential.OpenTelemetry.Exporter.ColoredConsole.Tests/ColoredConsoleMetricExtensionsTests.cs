@@ -12,7 +12,7 @@ using Xunit;
 namespace Essential.OpenTelemetry.Exporter.ColoredConsole.Tests;
 
 [Collection("ColoredConsoleTests")]
-public class ColoredConsoleMetricExtensionsTests(ITestContextAccessor tc)
+public class ColoredConsoleMetricExtensionsTests()
 {
     [Fact]
     public async Task BasicMetricConfigureOptionsTest()
