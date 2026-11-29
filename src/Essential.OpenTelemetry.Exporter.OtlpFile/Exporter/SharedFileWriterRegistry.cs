@@ -21,6 +21,8 @@ internal static class SharedFileWriterRegistry
 
     /// <summary>
     /// Acquires a reference-counted <see cref="SharedFileWriter"/> for the specified options.
+    /// If a writer already exists for the normalized path, it is reused with the rotation and open
+    /// settings established by the first exporter that acquired it.
     /// </summary>
     public static SharedFileWriter Acquire(OtlpFileOptions options)
     {

@@ -103,6 +103,8 @@ Available `OtlpFileOptions` properties:
 
 When a file reaches `MaxMegabytes`, it is renamed with a timestamp and `-size` suffix before the extension (for example, `logs-2026-11-29T05-02-14.173-size.jsonl`), a fresh active file is opened at `Path`, and older backups exceeding `MaxDays` or `MaxBackups` are removed.
 
+When multiple exporters write to the same `Path`, they share a single writer whose rotation settings come from the first exporter initialized for that path. Use matching `Rotation` settings for all exporters sharing a path (for example, via a shared `Configure<OtlpFileOptions>` registration).
+
 See [SimpleOtlpFile](https://github.com/sgryphon/essential-opentelemetry/tree/main/examples/SimpleOtlpFile) for a complete working example.
 
 ## Output format

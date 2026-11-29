@@ -36,6 +36,12 @@ public class OtlpFileOptions
     /// Gets or sets optional file rotation settings.
     /// Rotation is active only when this property is non-null and <see cref="OtlpFileRotationOptions.Enabled"/> is <c>true</c>.
     /// </summary>
+    /// <remarks>
+    /// When multiple exporters share the same <see cref="Path"/>, they share a single underlying writer whose
+    /// rotation settings are determined by the first exporter initialized for that path. Configure matching
+    /// rotation settings across all exporters targeting the same path (for example, via shared
+    /// <c>Configure&lt;OtlpFileOptions&gt;</c>).
+    /// </remarks>
     public OtlpFileRotationOptions? Rotation { get; set; }
 
     /// <summary>

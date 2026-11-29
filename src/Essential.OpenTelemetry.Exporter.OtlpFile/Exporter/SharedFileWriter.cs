@@ -18,7 +18,7 @@ internal sealed class SharedFileWriter
     private readonly double? maxDays;
     private readonly bool localTime;
     private readonly TimeProvider timeProvider;
-    private Stream stream;
+    private Stream? stream;
     private long currentBytes;
     private bool disposed;
 
@@ -101,6 +101,7 @@ internal sealed class SharedFileWriter
                 Rotate();
             }
 
+            this.stream ??= OpenStream(this.FileSystem, this.FullPath, append: true);
             this.stream.Write(buffer, offset, count);
             this.stream.Flush();
             this.currentBytes += count;
@@ -119,7 +120,7 @@ internal sealed class SharedFileWriter
                 return;
             }
 
-            this.stream.Flush();
+            this.stream?.Flush();
         }
     }
 
@@ -137,13 +138,17 @@ internal sealed class SharedFileWriter
             }
 
             this.disposed = true;
-            try
+            if (this.stream != null)
             {
-                this.stream.Flush();
-            }
-            finally
-            {
-                this.stream.Dispose();
+                try
+                {
+                    this.stream.Flush();
+                }
+                finally
+                {
+                    this.stream.Dispose();
+                    this.stream = null;
+                }
             }
         }
     }
@@ -162,15 +167,25 @@ internal sealed class SharedFileWriter
     private void Rotate()
     {
         // Called inside lock(this.syncRoot)
-        this.stream.Flush();
-        this.stream.Dispose();
+        if (this.stream != null)
+        {
+            try
+            {
+                this.stream.Flush();
+            }
+            finally
+            {
+                this.stream.Dispose();
+                this.stream = null;
+            }
+        }
 
         var now = this.localTime ? this.timeProvider.GetLocalNow() : this.timeProvider.GetUtcNow();
         var rotatedPath = GetRotatedFilePath(now);
         this.FileSystem.File.Move(this.FullPath, rotatedPath);
+        this.currentBytes = 0;
 
         this.stream = OpenStream(this.FileSystem, this.FullPath, append: false);
-        this.currentBytes = 0;
 
         CleanupBackups(now);
     }
