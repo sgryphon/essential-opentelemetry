@@ -52,6 +52,11 @@ internal abstract class OtlpFileExporter<T> : BaseExporter<T>
 
     private static IOtlpOutput CreateOutput(OtlpFileOptions options)
     {
+        if (!string.IsNullOrEmpty(options.Path))
+        {
+            return new FileOtlpOutput(options);
+        }
+
         return new ConsoleOtlpOutput(options.Console);
     }
 

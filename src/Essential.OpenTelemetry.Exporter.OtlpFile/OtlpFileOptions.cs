@@ -1,4 +1,5 @@
-﻿using Essential.System;
+﻿using System.IO.Abstractions;
+using Essential.System;
 
 namespace Essential.OpenTelemetry;
 
@@ -10,10 +11,36 @@ public class OtlpFileOptions
     // By default use a shared system console, so that exporters can synchronise on the same lock
     private static readonly SystemConsole sharedSystemConsole = new();
 
+    // By default use a shared file system, so that exporters targeting the same path share a writer
+    private static readonly FileSystem sharedFileSystem = new();
+
+    /// <summary>
+    /// Gets or sets the path to the output file.
+    /// When <c>null</c> or empty, telemetry is written to standard output (console).
+    /// </summary>
+    public string? Path { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether to append to an existing file (<c>true</c>)
+    /// or truncate it on open (<c>false</c>). Defaults to <c>false</c>.
+    /// </summary>
+    public bool Append { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether to create the parent directory of <see cref="Path"/>
+    /// if it does not exist. Defaults to <c>false</c>.
+    /// </summary>
+    public bool CreateDirectory { get; set; }
+
     /// <summary>
     /// Gets or sets the output to use for writing. Defaults to SystemConsole (stdout).
     /// </summary>
     internal IConsole Console { get; set; } = sharedSystemConsole;
+
+    /// <summary>
+    /// Gets or sets the file system abstraction used for file output.
+    /// </summary>
+    internal IFileSystem FileSystem { get; set; } = sharedFileSystem;
 
     /// <summary>
     /// Creates a shallow copy of the options so per-exporter configuration callbacks
@@ -21,6 +48,13 @@ public class OtlpFileOptions
     /// </summary>
     internal OtlpFileOptions Clone()
     {
-        return new OtlpFileOptions { Console = this.Console };
+        return new OtlpFileOptions
+        {
+            Path = this.Path,
+            Append = this.Append,
+            CreateDirectory = this.CreateDirectory,
+            Console = this.Console,
+            FileSystem = this.FileSystem,
+        };
     }
 }
