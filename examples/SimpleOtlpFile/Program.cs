@@ -1,4 +1,4 @@
-﻿// Simple OpenTelemetry example (multi-targeting net10.0, net9.0, net8.0)
+// Simple OpenTelemetry OTLP file output example (multi-targeting net10.0, net9.0, net8.0)
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Essential.OpenTelemetry;
@@ -27,30 +27,45 @@ var meter = new Meter(ServiceName);
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.ClearProviders();
+
+// Bind named OtlpFileOptions sections from appsettings.json
+builder.Services.Configure<OtlpFileOptions>(
+    "logs",
+    builder.Configuration.GetSection("OtlpFile:Logs")
+);
+builder.Services.Configure<OtlpFileOptions>(
+    "traces",
+    builder.Configuration.GetSection("OtlpFile:Traces")
+);
+builder.Services.Configure<OtlpFileOptions>(
+    "metrics",
+    builder.Configuration.GetSection("OtlpFile:Metrics")
+);
+
 builder
     .Services.AddOpenTelemetry()
     .WithLogging(logging =>
     {
-        logging.AddOtlpFileExporter();
+        logging.AddOtlpFileExporter("logs");
     })
     .WithTracing(tracing =>
     {
-        tracing.AddSource(ServiceName).AddOtlpFileExporter();
+        tracing.AddSource(ServiceName).AddOtlpFileExporter("traces");
     })
     .WithMetrics(metrics =>
     {
-        metrics.AddMeter(ServiceName).AddOtlpFileExporter();
+        metrics.AddMeter(ServiceName).AddOtlpFileExporter("metrics");
     });
-var host = builder.Build();
+using var host = builder.Build();
 
 var logger = host.Services.GetRequiredService<ILogger<Program>>();
-using var tracerProvider = host.Services.GetRequiredService<TracerProvider>();
-using var meterProvider = host.Services.GetRequiredService<MeterProvider>();
+var tracerProvider = host.Services.GetRequiredService<TracerProvider>();
+var meterProvider = host.Services.GetRequiredService<MeterProvider>();
 
 // Create a simple counter metric
 var requestCounter = meter.CreateCounter<int>("requests", "count", "Number of requests");
 
-Console.WriteLine($"Running on {FrameworkVersion}");
+Console.WriteLine($"Running on {FrameworkVersion} - writing OTLP JSONL to output/*.jsonl");
 
 // Create a simple activity (span)
 using (var activity = activitySource.StartActivity("SampleOperation"))

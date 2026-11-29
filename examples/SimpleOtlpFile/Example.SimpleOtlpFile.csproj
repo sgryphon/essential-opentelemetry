@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFrameworks>net10.0;net9.0;net8.0</TargetFrameworks>
@@ -7,7 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="OpenTelemetry" Version="1.20.0" />
-    <PackageReference Include="OpenTelemetry.Exporter.Console" Version="1.20.0" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.20.0" />
   </ItemGroup>
   <!-- Microsoft.Extensions.Hosting version should match the target framework version -->
@@ -22,5 +21,10 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Essential.OpenTelemetry.Exporter.OtlpFile\Essential.OpenTelemetry.Exporter.OtlpFile.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 </Project>

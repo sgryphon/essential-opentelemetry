@@ -1,14 +1,15 @@
 # Essential OpenTelemetry OTLP File Exporter
 
-OTLP File exporter for OpenTelemetry .NET that outputs OpenTelemetry signals to stdout (console) in JSONL format compatible with the [OpenTelemetry Protocol File Exporter specification](https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/protocol/file-exporter.md) and the OpenTelemetry Collector JSON File Receiver.
+OTLP File exporter for OpenTelemetry .NET that outputs OpenTelemetry signals to files or stdout (console) in JSONL format compatible with the [OpenTelemetry Protocol File Exporter specification](https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/protocol/file-exporter.md) and the OpenTelemetry Collector JSON File Receiver.
 
 This exporter is part of the [Essential .NET OpenTelemetry](https://github.com/sgryphon/essential-opentelemetry) project, which provides guidance, additional exporters, and extensions for .NET OpenTelemetry implementations.
 
-NOTE: This alpha version only supports console output. Future versions will include configuration for specific output files, along with rotation options based on the Collector format.
+NOTE: This alpha version supports stdout and file output (`Path`, `Append`, `CreateDirectory`). File rotation options based on the Collector format are coming in a future update.
 
 ## Features
 
-- Outputs logs, spans, and traces in OTLP protobuf JSON format (one JSON object per line)
+- Outputs logs, traces, and metrics in OTLP protobuf JSON format (one JSON object per line)
+- Writes to stdout by default, or to configured file paths (per signal or shared)
 - Compatible with OpenTelemetry Collector file exporter/receiver
 - Supports structured logging with semantic attributes
 
@@ -73,6 +74,47 @@ app.MapGet("/", () => "Hello World!");
 
 app.Run();
 ```
+
+### Writing to Files with `appsettings.json`
+
+Configure named `OtlpFileOptions` sections (matching the OpenTelemetry Collector `fileexporter` pattern) to write each signal to its own file:
+
+```json
+{
+  "OtlpFile": {
+    "Logs": {
+      "Path": "output/logs.jsonl",
+      "CreateDirectory": true
+    },
+    "Traces": {
+      "Path": "output/traces.jsonl",
+      "CreateDirectory": true
+    },
+    "Metrics": {
+      "Path": "output/metrics.jsonl",
+      "CreateDirectory": true
+    }
+  }
+}
+```
+
+```csharp
+builder.Services.Configure<OtlpFileOptions>("logs", builder.Configuration.GetSection("OtlpFile:Logs"));
+builder.Services.Configure<OtlpFileOptions>("traces", builder.Configuration.GetSection("OtlpFile:Traces"));
+builder.Services.Configure<OtlpFileOptions>("metrics", builder.Configuration.GetSection("OtlpFile:Metrics"));
+
+builder
+    .Services.AddOpenTelemetry()
+    .WithLogging(logging => logging.AddOtlpFileExporter("logs"))
+    .WithTracing(tracing => tracing.AddOtlpFileExporter("traces"))
+    .WithMetrics(metrics => metrics.AddOtlpFileExporter("metrics"));
+```
+
+Available `OtlpFileOptions` properties:
+
+- `Path`: File path to write to. When `null` or empty, writes to stdout.
+- `Append`: `true` to append to an existing file, `false` (default) to truncate on open.
+- `CreateDirectory`: `true` to create the parent directory if it does not exist, `false` (default).
 
 ### Output Format
 
