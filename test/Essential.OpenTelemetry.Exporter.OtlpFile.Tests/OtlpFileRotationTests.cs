@@ -80,7 +80,7 @@ public class OtlpFileRotationTests
                         configure.Rotation = new OtlpFileRotationOptions
                         {
                             Enabled = false,
-                            MaxBytesOverride = 50,
+                            MaxMegabytes = 0.00005,
                         };
                         configure.FileSystem = mockFileSystem;
                         configure.TimeProvider = timeProvider;
@@ -125,7 +125,7 @@ public class OtlpFileRotationTests
                         configure.Rotation = new OtlpFileRotationOptions
                         {
                             LocalTime = false,
-                            MaxBytesOverride = 50,
+                            MaxMegabytes = 0.00005,
                         };
                         configure.FileSystem = mockFileSystem;
                         configure.TimeProvider = timeProvider;
@@ -183,7 +183,7 @@ public class OtlpFileRotationTests
                         configure.Rotation = new OtlpFileRotationOptions
                         {
                             LocalTime = true,
-                            MaxBytesOverride = 50,
+                            MaxMegabytes = 0.00005,
                         };
                         configure.FileSystem = mockFileSystem;
                         configure.TimeProvider = timeProvider;
@@ -223,7 +223,7 @@ public class OtlpFileRotationTests
                     options.AddOtlpFileExporter(configure =>
                     {
                         configure.Path = "/logs/telemetry";
-                        configure.Rotation = new OtlpFileRotationOptions { MaxBytesOverride = 50 };
+                        configure.Rotation = new OtlpFileRotationOptions { MaxMegabytes = 0.00005 };
                         configure.FileSystem = mockFileSystem;
                         configure.TimeProvider = timeProvider;
                     });
@@ -262,7 +262,7 @@ public class OtlpFileRotationTests
                     options.AddOtlpFileExporter(configure =>
                     {
                         configure.Path = "/logs/data.jsonl";
-                        configure.Rotation = new OtlpFileRotationOptions { MaxBytesOverride = 50 };
+                        configure.Rotation = new OtlpFileRotationOptions { MaxMegabytes = 0.00005 };
                         configure.FileSystem = mockFileSystem;
                         configure.TimeProvider = timeProvider;
                     });
@@ -307,7 +307,12 @@ public class OtlpFileRotationTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void RotationWithNonPositiveMaxMegabytesThrowsTest(int maxMegabytes)
+    [InlineData(-0.001)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    [InlineData(double.MaxValue)]
+    public void RotationWithInvalidMaxMegabytesThrowsTest(double maxMegabytes)
     {
         // Arrange
         var mockFileSystem = new MockFileSystem();
@@ -321,6 +326,93 @@ public class OtlpFileRotationTests
 
         // Act & Assert
         Assert.Throws<ArgumentOutOfRangeException>(() => new OtlpFileLogRecordExporter(options));
+    }
+
+    [Fact]
+    public void RotationWithFractionalMaxMegabytesRotatesTest()
+    {
+        // Arrange - 0.0005 MB is ~524 bytes, so a few log records trigger rotation
+        var mockFileSystem = new MockFileSystem();
+        mockFileSystem.AddDirectory("/logs");
+        var timeProvider = new MockTimeProvider(
+            new DateTimeOffset(2026, 11, 29, 5, 2, 14, 173, TimeSpan.Zero)
+        );
+        var options = new OtlpFileOptions
+        {
+            Path = "/logs/data.jsonl",
+            Rotation = new OtlpFileRotationOptions { MaxMegabytes = 0.0005 },
+            FileSystem = mockFileSystem,
+            TimeProvider = timeProvider,
+        };
+
+        using var loggerFactory = LoggerFactory.Create(builder =>
+        {
+            builder.AddOpenTelemetry(otlp =>
+            {
+                otlp.AddProcessor(
+                    new SimpleLogRecordExportProcessor(new OtlpFileLogRecordExporter(options))
+                );
+            });
+        });
+
+        var logger = loggerFactory.CreateLogger("FractionalSizeTest");
+
+        // Act
+        for (var i = 0; i < 6; i++)
+        {
+#pragma warning disable CA1848
+            logger.LogInformation("Log message number {Index} with some extra payload text", i);
+#pragma warning restore CA1848
+            timeProvider.UtcNow = timeProvider.UtcNow.AddSeconds(1);
+        }
+
+        // Assert - at least one rotated backup was created alongside the active file
+        var files = mockFileSystem.Directory.GetFiles("/logs");
+        Assert.True(files.Length >= 2);
+        Assert.True(mockFileSystem.FileExists("/logs/data.jsonl"));
+    }
+
+    [Fact]
+    public void RotationWithTinyMaxMegabytesWritesOneRecordPerFileTest()
+    {
+        // Arrange - tiny positive value that truncates to 0 bytes; first line still writes
+        var mockFileSystem = new MockFileSystem();
+        mockFileSystem.AddDirectory("/logs");
+        var timeProvider = new MockTimeProvider(
+            new DateTimeOffset(2026, 11, 29, 5, 2, 14, 173, TimeSpan.Zero)
+        );
+        var options = new OtlpFileOptions
+        {
+            Path = "/logs/data.jsonl",
+            Rotation = new OtlpFileRotationOptions { MaxMegabytes = 1e-9 },
+            FileSystem = mockFileSystem,
+            TimeProvider = timeProvider,
+        };
+
+        using var loggerFactory = LoggerFactory.Create(builder =>
+        {
+            builder.AddOpenTelemetry(otlp =>
+            {
+                otlp.AddProcessor(
+                    new SimpleLogRecordExportProcessor(new OtlpFileLogRecordExporter(options))
+                );
+            });
+        });
+
+        var logger = loggerFactory.CreateLogger("TinySizeTest");
+
+        // Act
+#pragma warning disable CA1848
+        logger.LogInformation("First message");
+        timeProvider.UtcNow = timeProvider.UtcNow.AddSeconds(1);
+        logger.LogInformation("Second message");
+#pragma warning restore CA1848
+
+        // Assert - first message rotated out, second message in active file
+        var rotatedPath = "/logs/data-2026-11-29T05-02-15.173-size.jsonl";
+        Assert.True(mockFileSystem.FileExists(rotatedPath));
+        Assert.Single(ReadLines(mockFileSystem, rotatedPath));
+        Assert.Single(ReadLines(mockFileSystem, "/logs/data.jsonl"));
     }
 
     [Fact]
@@ -339,7 +431,7 @@ public class OtlpFileRotationTests
         services.Configure<OtlpFileOptions>(o =>
         {
             o.Path = "/shared/telemetry.jsonl";
-            o.Rotation = new OtlpFileRotationOptions { MaxBytesOverride = 50 };
+            o.Rotation = new OtlpFileRotationOptions { MaxMegabytes = 0.00005 };
             o.FileSystem = mockFileSystem;
             o.TimeProvider = timeProvider;
         });
@@ -401,7 +493,7 @@ public class OtlpFileRotationTests
                         configure.Path = "/logs/data.jsonl";
                         configure.Rotation = new OtlpFileRotationOptions
                         {
-                            MaxBytesOverride = 50,
+                            MaxMegabytes = 0.00005,
                             MaxBackups = 2,
                         };
                         configure.FileSystem = mockFileSystem;
@@ -457,7 +549,7 @@ public class OtlpFileRotationTests
                         configure.Path = "/logs/data.jsonl";
                         configure.Rotation = new OtlpFileRotationOptions
                         {
-                            MaxBytesOverride = 50,
+                            MaxMegabytes = 0.00005,
                             MaxDays = 3,
                             MaxBackups = 100,
                         };
@@ -508,7 +600,7 @@ public class OtlpFileRotationTests
                         configure.Path = "/logs/data.jsonl";
                         configure.Rotation = new OtlpFileRotationOptions
                         {
-                            MaxBytesOverride = 50,
+                            MaxMegabytes = 0.00005,
                             MaxDays = null,
                             MaxBackups = 10,
                         };
@@ -558,7 +650,7 @@ public class OtlpFileRotationTests
                         configure.Path = "/logs/data.jsonl";
                         configure.Rotation = new OtlpFileRotationOptions
                         {
-                            MaxBytesOverride = 50,
+                            MaxMegabytes = 0.00005,
                             MaxDays = 5,
                             MaxBackups = 2,
                         };
@@ -603,7 +695,7 @@ public class OtlpFileRotationTests
                         configure.Path = "/logs/data.jsonl";
                         configure.Rotation = new OtlpFileRotationOptions
                         {
-                            MaxBytesOverride = 50,
+                            MaxMegabytes = 0.00005,
                             MaxBackups = 0,
                         };
                         configure.FileSystem = mockFileSystem;
@@ -656,7 +748,7 @@ public class OtlpFileRotationTests
                         configure.Path = "/logs/data.jsonl";
                         configure.Rotation = new OtlpFileRotationOptions
                         {
-                            MaxBytesOverride = 50,
+                            MaxMegabytes = 0.00005,
                             MaxDays = 1,
                             MaxBackups = 1,
                         };
@@ -702,8 +794,13 @@ public class OtlpFileRotationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new OtlpFileLogRecordExporter(options));
     }
 
-    [Fact]
-    public void RetentionNegativeMaxDaysThrowsTest()
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(-0.001)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void RetentionInvalidMaxDaysThrowsTest(double maxDays)
     {
         // Arrange
         var mockFileSystem = new MockFileSystem();
@@ -711,12 +808,67 @@ public class OtlpFileRotationTests
         var options = new OtlpFileOptions
         {
             Path = "/logs/data.jsonl",
-            Rotation = new OtlpFileRotationOptions { MaxDays = -1 },
+            Rotation = new OtlpFileRotationOptions { MaxDays = maxDays },
             FileSystem = mockFileSystem,
         };
 
         // Act & Assert
         Assert.Throws<ArgumentOutOfRangeException>(() => new OtlpFileLogRecordExporter(options));
+    }
+
+    [Fact]
+    public void RetentionFractionalMaxDaysDeletesExpiredBackupsTest()
+    {
+        // Arrange - MaxDays = 0.5 (12 hours); 18-hour-old backup expires, 6-hour-old backup stays
+        var mockFileSystem = new MockFileSystem();
+        mockFileSystem.AddDirectory("/logs");
+        mockFileSystem.AddFile(
+            "/logs/data-2026-11-28T16-00-00.000-size.jsonl",
+            new MockFileData("18 hours old\n")
+        );
+        mockFileSystem.AddFile(
+            "/logs/data-2026-11-29T04-00-00.000-size.jsonl",
+            new MockFileData("6 hours old\n")
+        );
+
+        var timeProvider = new MockTimeProvider(
+            new DateTimeOffset(2026, 11, 29, 10, 0, 0, 0, TimeSpan.Zero)
+        );
+        var options = new OtlpFileOptions
+        {
+            Path = "/logs/data.jsonl",
+            Rotation = new OtlpFileRotationOptions
+            {
+                MaxMegabytes = 0.00005,
+                MaxBackups = 0,
+                MaxDays = 0.5,
+            },
+            FileSystem = mockFileSystem,
+            TimeProvider = timeProvider,
+        };
+
+        using var loggerFactory = LoggerFactory.Create(builder =>
+        {
+            builder.AddOpenTelemetry(otlp =>
+            {
+                otlp.AddProcessor(
+                    new SimpleLogRecordExportProcessor(new OtlpFileLogRecordExporter(options))
+                );
+            });
+        });
+
+        var logger = loggerFactory.CreateLogger("FractionalMaxDaysTest");
+
+        // Act
+#pragma warning disable CA1848
+        logger.LogInformation("First message");
+        logger.LogInformation("Second message triggers rotation");
+#pragma warning restore CA1848
+
+        // Assert
+        Assert.False(mockFileSystem.FileExists("/logs/data-2026-11-28T16-00-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-29T04-00-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-29T10-00-00.000-size.jsonl"));
     }
 
     private static List<string> ReadLines(MockFileSystem fileSystem, string path)

@@ -15,7 +15,7 @@ internal sealed class SharedFileWriter
     private readonly object syncRoot = new();
     private readonly long? maxBytes;
     private readonly int maxBackups;
-    private readonly int? maxDays;
+    private readonly double? maxDays;
     private readonly bool localTime;
     private readonly TimeProvider timeProvider;
     private Stream stream;
@@ -256,9 +256,10 @@ internal sealed class SharedFileWriter
             }
         );
 
-        var cutoff = enforceMaxDays
-            ? now.DateTime.AddDays(-this.maxDays!.Value)
-            : DateTime.MinValue;
+        var cutoff =
+            enforceMaxDays && this.maxDays!.Value < (now.DateTime - DateTime.MinValue).TotalDays
+                ? now.DateTime.AddDays(-this.maxDays.Value)
+                : DateTime.MinValue;
         var retainedCount = 0;
 
         foreach (var backup in backups)

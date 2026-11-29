@@ -7,6 +7,8 @@ public class OtlpFileRotationOptions
 {
     private const long BytesPerMegabyte = 1024L * 1024L;
 
+    internal const double MaxMegabytesUpperBound = (double)long.MaxValue / BytesPerMegabyte;
+
     /// <summary>
     /// Gets or sets a value indicating whether file rotation is enabled.
     /// Defaults to <c>true</c>.
@@ -15,16 +17,17 @@ public class OtlpFileRotationOptions
 
     /// <summary>
     /// Gets or sets the maximum size in megabytes of the telemetry file before it is rotated.
+    /// Fractional values (for example, <c>0.001</c> for ~1 KB) are supported.
     /// Defaults to 100.
     /// </summary>
-    public int MaxMegabytes { get; set; } = 100;
+    public double MaxMegabytes { get; set; } = 100;
 
     /// <summary>
     /// Gets or sets the maximum number of days to retain rotated telemetry files based on the
-    /// timestamp encoded in their filename. <c>null</c> or <c>0</c> means unlimited.
-    /// Defaults to <c>null</c>.
+    /// timestamp encoded in their filename. Fractional values are supported.
+    /// <c>null</c> or <c>0</c> means unlimited. Defaults to <c>null</c>.
     /// </summary>
-    public int? MaxDays { get; set; }
+    public double? MaxDays { get; set; }
 
     /// <summary>
     /// Gets or sets the maximum number of rotated telemetry backup files to retain.
@@ -39,14 +42,9 @@ public class OtlpFileRotationOptions
     public bool LocalTime { get; set; }
 
     /// <summary>
-    /// Optional byte-level override for <see cref="MaxMegabytes"/> used in unit tests.
-    /// </summary>
-    internal long? MaxBytesOverride { get; set; }
-
-    /// <summary>
     /// Gets the effective maximum file size in bytes.
     /// </summary>
-    internal long MaxBytes => this.MaxBytesOverride ?? (this.MaxMegabytes * BytesPerMegabyte);
+    internal long MaxBytes => (long)(this.MaxMegabytes * BytesPerMegabyte);
 
     /// <summary>
     /// Creates a shallow copy of the rotation options.
@@ -60,7 +58,6 @@ public class OtlpFileRotationOptions
             MaxDays = this.MaxDays,
             MaxBackups = this.MaxBackups,
             LocalTime = this.LocalTime,
-            MaxBytesOverride = this.MaxBytesOverride,
         };
     }
 }

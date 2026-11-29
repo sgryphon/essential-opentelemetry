@@ -124,8 +124,8 @@ Available `OtlpFileOptions` properties:
 - `CreateDirectory`: `true` to create the parent directory if it does not exist, `false` (default).
 - `Rotation`: Optional `OtlpFileRotationOptions` (when `null`, rotation is disabled):
   - `Enabled`: `true` (default) to enable rotation, `false` to disable without removing settings.
-  - `MaxMegabytes`: Maximum size in megabytes before rotating. Defaults to `100`.
-  - `MaxDays`: Maximum number of days to retain rotated backups (`null` or `0` = unlimited). Defaults to `null`.
+  - `MaxMegabytes`: Maximum size in megabytes before rotating (fractional values such as `0.001` are supported). Defaults to `100`.
+  - `MaxDays`: Maximum number of days to retain rotated backups (fractional values are supported; `null` or `0` = unlimited). Defaults to `null`.
   - `MaxBackups`: Maximum number of rotated backups to retain (`0` = unlimited). Defaults to `100`.
   - `LocalTime`: `true` to format rotated timestamps in local time, `false` (default) for UTC.
 

@@ -36,12 +36,16 @@ internal sealed class FileOtlpOutput : IOtlpOutput
                 );
             }
 
-            if (options.Rotation.MaxMegabytes <= 0)
+            if (
+                !double.IsFinite(options.Rotation.MaxMegabytes)
+                || options.Rotation.MaxMegabytes <= 0
+                || options.Rotation.MaxMegabytes >= OtlpFileRotationOptions.MaxMegabytesUpperBound
+            )
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(options),
                     options.Rotation.MaxMegabytes,
-                    "Rotation MaxMegabytes must be greater than zero."
+                    "Rotation MaxMegabytes must be a finite number greater than zero."
                 );
             }
 
@@ -54,12 +58,18 @@ internal sealed class FileOtlpOutput : IOtlpOutput
                 );
             }
 
-            if (options.Rotation.MaxDays.HasValue && options.Rotation.MaxDays.Value < 0)
+            if (
+                options.Rotation.MaxDays.HasValue
+                && (
+                    !double.IsFinite(options.Rotation.MaxDays.Value)
+                    || options.Rotation.MaxDays.Value < 0
+                )
+            )
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(options),
                     options.Rotation.MaxDays.Value,
-                    "Rotation MaxDays must not be negative."
+                    "Rotation MaxDays must be a finite non-negative number."
                 );
             }
         }
