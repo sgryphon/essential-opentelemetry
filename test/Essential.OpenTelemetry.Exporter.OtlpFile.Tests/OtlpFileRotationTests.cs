@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.IO.Abstractions.TestingHelpers;
+using System.Text;
 using System.Text.Json;
 using Essential.OpenTelemetry;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry;
@@ -869,6 +871,256 @@ public class OtlpFileRotationTests
         Assert.False(mockFileSystem.FileExists("/logs/data-2026-11-28T16-00-00.000-size.jsonl"));
         Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-29T04-00-00.000-size.jsonl"));
         Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-29T10-00-00.000-size.jsonl"));
+    }
+
+    [Fact]
+    public void RestartWithExistingActiveFileUnderLimitAppendsAndTracksSizeTest()
+    {
+        // Arrange - Existing active file has 100 bytes; limit is 1000 bytes (~0.000954 MB)
+        var mockFileSystem = new MockFileSystem();
+        mockFileSystem.AddDirectory("/logs");
+        var previousLine = "{\"previous\":true}\n";
+        mockFileSystem.AddFile("/logs/data.jsonl", new MockFileData(previousLine));
+
+        var timeProvider = new MockTimeProvider(
+            new DateTimeOffset(2026, 11, 29, 12, 0, 0, 0, TimeSpan.Zero)
+        );
+        var options = new OtlpFileOptions
+        {
+            Path = "/logs/data.jsonl",
+            Rotation = new OtlpFileRotationOptions { MaxMegabytes = 1000.0 / (1024.0 * 1024.0) },
+            FileSystem = mockFileSystem,
+            TimeProvider = timeProvider,
+        };
+
+        using var loggerFactory = LoggerFactory.Create(builder =>
+        {
+            builder.AddOpenTelemetry(otlp =>
+            {
+                otlp.AddProcessor(
+                    new SimpleLogRecordExportProcessor(new OtlpFileLogRecordExporter(options))
+                );
+            });
+        });
+
+        var logger = loggerFactory.CreateLogger("RestartUnderLimitTest");
+
+        // Act - First log fits under 1000 bytes and should append without truncating previousLine
+#pragma warning disable CA1848
+        logger.LogInformation("First message after restart");
+#pragma warning restore CA1848
+
+        var linesBeforeRotation = ReadLines(mockFileSystem, "/logs/data.jsonl");
+        Assert.Equal(2, linesBeforeRotation.Count);
+        Assert.Equal("{\"previous\":true}", linesBeforeRotation[0]);
+        Assert.Contains("First message after restart", linesBeforeRotation[1]);
+
+        // Subsequent logs exceed 1000 bytes and rotate the combined file
+#pragma warning disable CA1848
+        logger.LogInformation(new string('X', 800));
+#pragma warning restore CA1848
+
+        // Assert
+        var expectedBackup = "/logs/data-2026-11-29T12-00-00.000-size.jsonl";
+        Assert.True(mockFileSystem.FileExists(expectedBackup));
+        var backupLines = ReadLines(mockFileSystem, expectedBackup);
+        Assert.Equal(2, backupLines.Count);
+        Assert.Equal("{\"previous\":true}", backupLines[0]);
+        Assert.Contains("First message after restart", backupLines[1]);
+
+        var activeLines = ReadLines(mockFileSystem, "/logs/data.jsonl");
+        Assert.Single(activeLines);
+        Assert.Contains(new string('X', 800), activeLines[0]);
+    }
+
+    [Fact]
+    public void RestartWithExistingActiveFileOverLimitRotatesOnFirstWriteTest()
+    {
+        // Arrange - Existing active file is already larger than MaxMegabytes (50 bytes)
+        var mockFileSystem = new MockFileSystem();
+        mockFileSystem.AddDirectory("/logs");
+        var previousContent = "{\"previous\":\"" + new string('P', 100) + "\"}\n";
+        mockFileSystem.AddFile("/logs/data.jsonl", new MockFileData(previousContent));
+
+        var timeProvider = new MockTimeProvider(
+            new DateTimeOffset(2026, 11, 29, 13, 0, 0, 0, TimeSpan.Zero)
+        );
+        var options = new OtlpFileOptions
+        {
+            Path = "/logs/data.jsonl",
+            Rotation = new OtlpFileRotationOptions { MaxMegabytes = 50.0 / (1024.0 * 1024.0) },
+            FileSystem = mockFileSystem,
+            TimeProvider = timeProvider,
+        };
+
+        using var loggerFactory = LoggerFactory.Create(builder =>
+        {
+            builder.AddOpenTelemetry(otlp =>
+            {
+                otlp.AddProcessor(
+                    new SimpleLogRecordExportProcessor(new OtlpFileLogRecordExporter(options))
+                );
+            });
+        });
+
+        var logger = loggerFactory.CreateLogger("RestartOverLimitTest");
+
+        // Act
+#pragma warning disable CA1848
+        logger.LogInformation("First message after restart");
+#pragma warning restore CA1848
+
+        // Assert - Pre-existing content was rotated to backup, not truncated
+        var expectedBackup = "/logs/data-2026-11-29T13-00-00.000-size.jsonl";
+        Assert.True(mockFileSystem.FileExists(expectedBackup));
+        Assert.Equal(previousContent, mockFileSystem.File.ReadAllText(expectedBackup));
+
+        var activeLines = ReadLines(mockFileSystem, "/logs/data.jsonl");
+        Assert.Single(activeLines);
+        Assert.Contains("First message after restart", activeLines[0]);
+    }
+
+    [Fact]
+    public void RestartPrunesExpiredBackupsOnStartupTest()
+    {
+        // Arrange - Pre-existing backups from a previous run; no writes occur after startup
+        var mockFileSystem = new MockFileSystem();
+        mockFileSystem.AddDirectory("/logs");
+        mockFileSystem.AddFile(
+            "/logs/data-2026-11-20T00-00-00.000-size.jsonl",
+            new MockFileData("expired backup\n")
+        );
+        mockFileSystem.AddFile(
+            "/logs/data-2026-11-28T00-00-00.000-size.jsonl",
+            new MockFileData("recent backup\n")
+        );
+
+        var timeProvider = new MockTimeProvider(
+            new DateTimeOffset(2026, 11, 29, 0, 0, 0, 0, TimeSpan.Zero)
+        );
+        var options = new OtlpFileOptions
+        {
+            Path = "/logs/data.jsonl",
+            Rotation = new OtlpFileRotationOptions { MaxDays = 7, MaxBackups = 10 },
+            FileSystem = mockFileSystem,
+            TimeProvider = timeProvider,
+        };
+
+        // Act - Constructing the exporter opens the writer and prunes expired backups immediately
+        using var exporter = new OtlpFileLogRecordExporter(options);
+
+        // Assert
+        Assert.False(mockFileSystem.FileExists("/logs/data-2026-11-20T00-00-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-28T00-00-00.000-size.jsonl"));
+    }
+
+    [Fact]
+    public void SingleRecordLargerThanMaxMegabytesGetsOwnFileTest()
+    {
+        // Arrange - Limit is 100 bytes, single record is > 1000 bytes
+        var mockFileSystem = new MockFileSystem();
+        mockFileSystem.AddDirectory("/logs");
+        var timeProvider = new MockTimeProvider(
+            new DateTimeOffset(2026, 11, 29, 14, 0, 0, 0, TimeSpan.Zero)
+        );
+        var options = new OtlpFileOptions
+        {
+            Path = "/logs/data.jsonl",
+            Rotation = new OtlpFileRotationOptions { MaxMegabytes = 100.0 / (1024.0 * 1024.0) },
+            FileSystem = mockFileSystem,
+            TimeProvider = timeProvider,
+        };
+
+        using var loggerFactory = LoggerFactory.Create(builder =>
+        {
+            builder.AddOpenTelemetry(otlp =>
+            {
+                otlp.AddProcessor(
+                    new SimpleLogRecordExportProcessor(new OtlpFileLogRecordExporter(options))
+                );
+            });
+        });
+
+        var logger = loggerFactory.CreateLogger("OversizedRecordTest");
+        var largeBody = new string('L', 1000);
+
+        // Act
+#pragma warning disable CA1848
+        logger.LogInformation(largeBody);
+        logger.LogInformation("Next record");
+#pragma warning restore CA1848
+
+        // Assert - Oversized record got its own file, then rotated when the next record arrived
+        var expectedBackup = "/logs/data-2026-11-29T14-00-00.000-size.jsonl";
+        Assert.True(mockFileSystem.FileExists(expectedBackup));
+        var backupLines = ReadLines(mockFileSystem, expectedBackup);
+        Assert.Single(backupLines);
+        Assert.Contains(largeBody, backupLines[0]);
+
+        var activeLines = ReadLines(mockFileSystem, "/logs/data.jsonl");
+        Assert.Single(activeLines);
+        Assert.Contains("Next record", activeLines[0]);
+    }
+
+    [Fact]
+    public void ConfigurationBindingRotationOptionsTest()
+    {
+        // Arrange
+        const string json = """
+            {
+              "EmptyRotation": {
+                "Path": "output/empty.jsonl",
+                "Rotation": {}
+              },
+              "EnabledOnly": {
+                "Path": "output/defaults.jsonl",
+                "Rotation": {
+                  "Enabled": true
+                }
+              },
+              "FullRotation": {
+                "Path": "output/full.jsonl",
+                "Rotation": {
+                  "MaxMegabytes": 10.5,
+                  "MaxDays": 7.5,
+                  "MaxBackups": 5,
+                  "LocalTime": true
+                }
+              }
+            }
+            """;
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
+        var configuration = new ConfigurationBuilder().AddJsonStream(stream).Build();
+
+        // Act
+        var emptyOptions = new OtlpFileOptions();
+        configuration.GetSection("EmptyRotation").Bind(emptyOptions);
+
+        var enabledOnlyOptions = new OtlpFileOptions();
+        configuration.GetSection("EnabledOnly").Bind(enabledOnlyOptions);
+
+        var fullOptions = new OtlpFileOptions();
+        configuration.GetSection("FullRotation").Bind(fullOptions);
+
+        // Assert - Empty "Rotation": {} binds to null in Microsoft.Extensions.Configuration
+        Assert.Null(emptyOptions.Rotation);
+
+        // "Rotation": { "Enabled": true } enables rotation with defaults
+        Assert.NotNull(enabledOnlyOptions.Rotation);
+        Assert.True(enabledOnlyOptions.Rotation!.Enabled);
+        Assert.Equal(100, enabledOnlyOptions.Rotation.MaxMegabytes);
+        Assert.Equal(100, enabledOnlyOptions.Rotation.MaxBackups);
+        Assert.Null(enabledOnlyOptions.Rotation.MaxDays);
+        Assert.False(enabledOnlyOptions.Rotation.LocalTime);
+
+        // Explicit settings bind with Enabled defaulting to true
+        Assert.NotNull(fullOptions.Rotation);
+        Assert.True(fullOptions.Rotation!.Enabled);
+        Assert.Equal(10.5, fullOptions.Rotation.MaxMegabytes);
+        Assert.Equal(7.5, fullOptions.Rotation.MaxDays);
+        Assert.Equal(5, fullOptions.Rotation.MaxBackups);
+        Assert.True(fullOptions.Rotation.LocalTime);
     }
 
     private static List<string> ReadLines(MockFileSystem fileSystem, string path)

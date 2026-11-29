@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 using System.Text;
+using OpenTelemetry;
 using Xunit;
 
 namespace Essential.OpenTelemetry.Exporter.OtlpFile.Tests;
@@ -180,6 +182,47 @@ public class SharedFileWriterTests
         // Assert - DisposeStream should not throw ObjectDisposedException
         writer.DisposeStream();
         Assert.Equal(new string('A', 59) + "\n", fs.File.ReadAllText("/logs/data.jsonl"));
+    }
+
+    [Fact]
+    public void ExporterReturnsFailureOnRotateMoveIoExceptionTest()
+    {
+        // Arrange
+        var fs = new FaultInjectingFileSystem();
+        fs.AddDirectory("/logs");
+        var timeProvider = new MockTimeProvider(
+            new DateTimeOffset(2026, 11, 29, 5, 2, 14, 173, TimeSpan.Zero)
+        );
+        var options = new OtlpFileOptions
+        {
+            Path = "/logs/traces.jsonl",
+            Rotation = new OtlpFileRotationOptions { MaxMegabytes = MaxMegabytesFor100Bytes },
+            FileSystem = fs,
+            TimeProvider = timeProvider,
+        };
+
+        using var exporter = new OtlpFileActivityExporter(options);
+        using var activity1 = new Activity("span-1").Start();
+        using var activity2 = new Activity("span-2").Start();
+        using var activity3 = new Activity("span-3").Start();
+
+        // Act
+        var firstResult = exporter.Export(new Batch<Activity>(new[] { activity1 }, 1));
+
+        fs.FailNextMove = true;
+        var failedResult = exporter.Export(new Batch<Activity>(new[] { activity2 }, 1));
+
+        var recoveredResult = exporter.Export(new Batch<Activity>(new[] { activity3 }, 1));
+
+        // Assert
+        Assert.Equal(ExportResult.Success, firstResult);
+        Assert.Equal(ExportResult.Failure, failedResult);
+        Assert.Equal(ExportResult.Success, recoveredResult);
+
+        var expectedRotatedPath = "/logs/traces-2026-11-29T05-02-14.173-size.jsonl";
+        Assert.True(fs.FileExists(expectedRotatedPath));
+        Assert.Contains("span-1", fs.File.ReadAllText(expectedRotatedPath));
+        Assert.Contains("span-3", fs.File.ReadAllText("/logs/traces.jsonl"));
     }
 
     private sealed class FaultInjectingFileSystem : MockFileSystem
