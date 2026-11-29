@@ -33,6 +33,12 @@ public class OtlpFileOptions
     public bool CreateDirectory { get; set; }
 
     /// <summary>
+    /// Gets or sets optional file rotation settings.
+    /// Rotation is active only when this property is non-null and <see cref="OtlpFileRotationOptions.Enabled"/> is <c>true</c>.
+    /// </summary>
+    public OtlpFileRotationOptions? Rotation { get; set; }
+
+    /// <summary>
     /// Gets or sets the output to use for writing. Defaults to SystemConsole (stdout).
     /// </summary>
     internal IConsole Console { get; set; } = sharedSystemConsole;
@@ -41,6 +47,11 @@ public class OtlpFileOptions
     /// Gets or sets the file system abstraction used for file output.
     /// </summary>
     internal IFileSystem FileSystem { get; set; } = sharedFileSystem;
+
+    /// <summary>
+    /// Gets or sets the clock abstraction used for rotation timestamps.
+    /// </summary>
+    internal ISystemClock Clock { get; set; } = SystemClock.Instance;
 
     /// <summary>
     /// Creates a shallow copy of the options so per-exporter configuration callbacks
@@ -53,8 +64,10 @@ public class OtlpFileOptions
             Path = this.Path,
             Append = this.Append,
             CreateDirectory = this.CreateDirectory,
+            Rotation = this.Rotation?.Clone(),
             Console = this.Console,
             FileSystem = this.FileSystem,
+            Clock = this.Clock,
         };
     }
 }

@@ -20,22 +20,19 @@ internal static class SharedFileWriterRegistry
     private static readonly Dictionary<WriterKey, SharedFileWriter> Writers = new();
 
     /// <summary>
-    /// Acquires a reference-counted <see cref="SharedFileWriter"/> for the specified path.
+    /// Acquires a reference-counted <see cref="SharedFileWriter"/> for the specified options.
     /// </summary>
-    public static SharedFileWriter Acquire(
-        IFileSystem fileSystem,
-        string path,
-        bool append,
-        bool createDirectory
-    )
+    public static SharedFileWriter Acquire(OtlpFileOptions options)
     {
-        if (fileSystem == null)
-            throw new ArgumentNullException(nameof(fileSystem));
-        if (string.IsNullOrEmpty(path))
-            throw new ArgumentException("File path must not be null or empty.", nameof(path));
+        if (options == null)
+            throw new ArgumentNullException(nameof(options));
+        if (options.FileSystem == null)
+            throw new ArgumentNullException(nameof(options));
+        if (string.IsNullOrEmpty(options.Path))
+            throw new ArgumentException("File path must not be null or empty.", nameof(options));
 
-        var fullPath = fileSystem.Path.GetFullPath(path);
-        var key = new WriterKey(fileSystem, fullPath);
+        var fullPath = options.FileSystem.Path.GetFullPath(options.Path!);
+        var key = new WriterKey(options.FileSystem, fullPath);
 
         lock (RegistryLock)
         {
@@ -45,7 +42,14 @@ internal static class SharedFileWriterRegistry
                 return existing;
             }
 
-            var writer = new SharedFileWriter(fileSystem, fullPath, append, createDirectory)
+            var writer = new SharedFileWriter(
+                options.FileSystem,
+                fullPath,
+                options.Append,
+                options.CreateDirectory,
+                options.Rotation,
+                options.Clock
+            )
             {
                 RefCount = 1,
             };

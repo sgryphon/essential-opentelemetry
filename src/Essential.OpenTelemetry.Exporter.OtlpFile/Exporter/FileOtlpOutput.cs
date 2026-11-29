@@ -19,12 +19,32 @@ internal sealed class FileOtlpOutput : IOtlpOutput
         if (string.IsNullOrEmpty(options.Path))
             throw new ArgumentException("File path must be specified.", nameof(options));
 
-        this.writer = SharedFileWriterRegistry.Acquire(
-            options.FileSystem,
-            options.Path!,
-            options.Append,
-            options.CreateDirectory
-        );
+        ValidateOptions(options);
+
+        this.writer = SharedFileWriterRegistry.Acquire(options);
+    }
+
+    private static void ValidateOptions(OtlpFileOptions options)
+    {
+        if (options.Rotation != null && options.Rotation.Enabled)
+        {
+            if (options.Append)
+            {
+                throw new ArgumentException(
+                    "Append cannot be enabled when file rotation is enabled.",
+                    nameof(options)
+                );
+            }
+
+            if (options.Rotation.MaxMegabytes <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(options),
+                    options.Rotation.MaxMegabytes,
+                    "Rotation MaxMegabytes must be greater than zero."
+                );
+            }
+        }
     }
 
     /// <inheritdoc/>

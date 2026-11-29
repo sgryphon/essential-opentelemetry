@@ -1,14 +1,23 @@
+using System.Globalization;
 using System.IO.Abstractions;
+using Essential.System;
 
 namespace Essential.OpenTelemetry.Exporter;
 
 /// <summary>
-/// Coordinates synchronized writes to a single file path across one or more exporters.
+/// Coordinates synchronized writes and optional size-based rotation to a single file path
+/// across one or more exporters.
 /// </summary>
 internal sealed class SharedFileWriter
 {
+    private const string TimestampFormat = "yyyy-MM-ddTHH-mm-ss.fff";
+
     private readonly object syncRoot = new();
-    private readonly Stream stream;
+    private readonly long? maxBytes;
+    private readonly bool localTime;
+    private readonly ISystemClock clock;
+    private Stream stream;
+    private long currentBytes;
     private bool disposed;
 
     /// <summary>
@@ -18,15 +27,26 @@ internal sealed class SharedFileWriter
     /// <param name="fullPath">The normalized full path to the target file.</param>
     /// <param name="append">Whether to append to an existing file or truncate it.</param>
     /// <param name="createDirectory">Whether to create the parent directory if missing.</param>
+    /// <param name="rotation">Optional rotation settings.</param>
+    /// <param name="clock">Clock abstraction for rotation timestamps.</param>
     public SharedFileWriter(
         IFileSystem fileSystem,
         string fullPath,
         bool append,
-        bool createDirectory
+        bool createDirectory,
+        OtlpFileRotationOptions? rotation,
+        ISystemClock clock
     )
     {
         this.FileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
         this.FullPath = fullPath ?? throw new ArgumentNullException(nameof(fullPath));
+        this.clock = clock ?? throw new ArgumentNullException(nameof(clock));
+
+        if (rotation != null && rotation.Enabled)
+        {
+            this.maxBytes = rotation.MaxBytes;
+            this.localTime = rotation.LocalTime;
+        }
 
         if (createDirectory)
         {
@@ -37,13 +57,8 @@ internal sealed class SharedFileWriter
             }
         }
 
-        var fileMode = append ? FileMode.Append : FileMode.Create;
-        this.stream = fileSystem.FileStream.New(
-            fullPath,
-            fileMode,
-            FileAccess.Write,
-            FileShare.Read | FileShare.Delete
-        );
+        this.stream = OpenStream(fileSystem, fullPath, append);
+        this.currentBytes = 0;
     }
 
     /// <summary>
@@ -62,7 +77,7 @@ internal sealed class SharedFileWriter
     internal int RefCount { get; set; }
 
     /// <summary>
-    /// Writes a serialized OTLP JSONL record to the file and flushes the stream.
+    /// Writes a serialized OTLP JSONL record to the file, rotating first if configured and needed.
     /// </summary>
     public void Write(byte[] buffer, int offset, int count)
     {
@@ -73,8 +88,18 @@ internal sealed class SharedFileWriter
                 return;
             }
 
+            if (
+                this.maxBytes.HasValue
+                && this.currentBytes > 0
+                && this.currentBytes + count > this.maxBytes.Value
+            )
+            {
+                Rotate();
+            }
+
             this.stream.Write(buffer, offset, count);
             this.stream.Flush();
+            this.currentBytes += count;
         }
     }
 
@@ -117,5 +142,61 @@ internal sealed class SharedFileWriter
                 this.stream.Dispose();
             }
         }
+    }
+
+    private static Stream OpenStream(IFileSystem fileSystem, string fullPath, bool append)
+    {
+        var fileMode = append ? FileMode.Append : FileMode.Create;
+        return fileSystem.FileStream.New(
+            fullPath,
+            fileMode,
+            FileAccess.Write,
+            FileShare.Read | FileShare.Delete
+        );
+    }
+
+    private void Rotate()
+    {
+        // Called inside lock(this.syncRoot)
+        this.stream.Flush();
+        this.stream.Dispose();
+
+        var rotatedPath = GetRotatedFilePath();
+        this.FileSystem.File.Move(this.FullPath, rotatedPath);
+
+        this.stream = OpenStream(this.FileSystem, this.FullPath, append: false);
+        this.currentBytes = 0;
+    }
+
+    private string GetRotatedFilePath()
+    {
+        var timestamp = this.localTime ? this.clock.Now : this.clock.UtcNow;
+        var formattedTimestamp = timestamp.ToString(TimestampFormat, CultureInfo.InvariantCulture);
+
+        var directory = this.FileSystem.Path.GetDirectoryName(this.FullPath);
+        var nameWithoutExtension = this.FileSystem.Path.GetFileNameWithoutExtension(this.FullPath);
+        var extension = this.FileSystem.Path.GetExtension(this.FullPath);
+
+        var baseName = $"{nameWithoutExtension}-{formattedTimestamp}-size";
+        var candidate = BuildPath(directory, $"{baseName}{extension}");
+
+        var suffix = 1;
+        while (this.FileSystem.File.Exists(candidate))
+        {
+            candidate = BuildPath(
+                directory,
+                $"{baseName}-{suffix.ToString(CultureInfo.InvariantCulture)}{extension}"
+            );
+            suffix++;
+        }
+
+        return candidate;
+    }
+
+    private string BuildPath(string? directory, string fileName)
+    {
+        return directory != null && directory.Length > 0
+            ? this.FileSystem.Path.Combine(directory, fileName)
+            : fileName;
     }
 }

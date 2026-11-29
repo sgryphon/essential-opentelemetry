@@ -9,6 +9,16 @@ Essential.OpenTelemetry.OtlpFileOptions.CreateDirectory.set -> void
 Essential.OpenTelemetry.OtlpFileOptions.OtlpFileOptions() -> void
 Essential.OpenTelemetry.OtlpFileOptions.Path.get -> string?
 Essential.OpenTelemetry.OtlpFileOptions.Path.set -> void
+Essential.OpenTelemetry.OtlpFileOptions.Rotation.get -> Essential.OpenTelemetry.OtlpFileRotationOptions?
+Essential.OpenTelemetry.OtlpFileOptions.Rotation.set -> void
+Essential.OpenTelemetry.OtlpFileRotationOptions
+Essential.OpenTelemetry.OtlpFileRotationOptions.Enabled.get -> bool
+Essential.OpenTelemetry.OtlpFileRotationOptions.Enabled.set -> void
+Essential.OpenTelemetry.OtlpFileRotationOptions.LocalTime.get -> bool
+Essential.OpenTelemetry.OtlpFileRotationOptions.LocalTime.set -> void
+Essential.OpenTelemetry.OtlpFileRotationOptions.MaxMegabytes.get -> int
+Essential.OpenTelemetry.OtlpFileRotationOptions.MaxMegabytes.set -> void
+Essential.OpenTelemetry.OtlpFileRotationOptions.OtlpFileRotationOptions() -> void
 Essential.OpenTelemetry.OtlpFileTracingExtensions
 static Essential.OpenTelemetry.OtlpFileLoggingExtensions.AddOtlpFileExporter(this OpenTelemetry.Logs.LoggerProviderBuilder! loggerProviderBuilder) -> OpenTelemetry.Logs.LoggerProviderBuilder!
 static Essential.OpenTelemetry.OtlpFileLoggingExtensions.AddOtlpFileExporter(this OpenTelemetry.Logs.LoggerProviderBuilder! loggerProviderBuilder, System.Action<Essential.OpenTelemetry.OtlpFileOptions!>! configure) -> OpenTelemetry.Logs.LoggerProviderBuilder!
