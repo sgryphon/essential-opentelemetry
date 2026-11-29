@@ -12,7 +12,7 @@ namespace Essential.OpenTelemetry.Exporter;
 /// OpenTelemetry Collector File Exporter and OTLP JSON File Receiver.
 /// See <see cref="OtlpJsonSerializer"/> for serialization details.
 /// </summary>
-public class OtlpFileMetricExporter : OtlpFileExporter<Metric>
+internal sealed class OtlpFileMetricExporter : OtlpFileExporter<Metric>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="OtlpFileMetricExporter"/> class.

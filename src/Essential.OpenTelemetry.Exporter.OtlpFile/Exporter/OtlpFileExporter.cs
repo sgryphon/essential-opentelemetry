@@ -10,7 +10,7 @@ namespace Essential.OpenTelemetry.Exporter;
 /// Provides common functionality for exporting OpenTelemetry data in OTLP JSON Protobuf Encoding format.
 /// </summary>
 /// <typeparam name="T">The type of telemetry data to export.</typeparam>
-public abstract class OtlpFileExporter<T> : BaseExporter<T>
+internal abstract class OtlpFileExporter<T> : BaseExporter<T>
     where T : class
 {
     /// <summary>

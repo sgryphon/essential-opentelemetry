@@ -13,7 +13,7 @@ namespace Essential.OpenTelemetry.Exporter;
 /// OpenTelemetry Collector File Exporter and OTLP JSON File Receiver.
 /// See <see cref="OtlpJsonSerializer"/> for serialization details.
 /// </summary>
-public class OtlpFileLogRecordExporter : OtlpFileExporter<SdkLogs.LogRecord>
+internal sealed class OtlpFileLogRecordExporter : OtlpFileExporter<SdkLogs.LogRecord>
 {
     private static readonly PropertyInfo? SeverityProperty = typeof(SdkLogs.LogRecord).GetProperty(
         "Severity",
