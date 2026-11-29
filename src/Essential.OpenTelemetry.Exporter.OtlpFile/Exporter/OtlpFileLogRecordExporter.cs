@@ -67,13 +67,7 @@ internal sealed class OtlpFileLogRecordExporter : OtlpFileExporter<SdkLogs.LogRe
 
         logsData.ResourceLogs.Add(resourceLogs);
 
-        var console = this.Options.Console;
-        lock (console.SyncRoot)
-        {
-            // Serialize directly to output stream in OTLP JSON Protobuf Encoding
-            var stream = console.OpenStandardOutput();
-            OtlpJsonSerializer.SerializeLogsData(logsData, stream);
-        }
+        WriteSerialized(stream => OtlpJsonSerializer.SerializeLogsData(logsData, stream));
 
         return ExportResult.Success;
     }

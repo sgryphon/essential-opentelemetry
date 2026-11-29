@@ -37,6 +37,17 @@ public static class OtlpFileTracingExtensions
     /// </summary>
     /// <param name="tracerProviderBuilder"><see cref="TracerProviderBuilder"/>.</param>
     /// <param name="name">Optional name which is used when retrieving options.</param>
+    /// <returns>The supplied instance of <see cref="TracerProviderBuilder"/> to chain the calls.</returns>
+    public static TracerProviderBuilder AddOtlpFileExporter(
+        this TracerProviderBuilder tracerProviderBuilder,
+        string? name
+    ) => AddOtlpFileExporter(tracerProviderBuilder, name, configure: null);
+
+    /// <summary>
+    /// Adds OTLP File exporter with TracerProviderBuilder.
+    /// </summary>
+    /// <param name="tracerProviderBuilder"><see cref="TracerProviderBuilder"/>.</param>
+    /// <param name="name">Optional name which is used when retrieving options.</param>
     /// <param name="configure">Optional callback action for configuring <see cref="OtlpFileOptions"/>.</param>
     /// <returns>The supplied instance of <see cref="TracerProviderBuilder"/> to chain the calls.</returns>
     public static TracerProviderBuilder AddOtlpFileExporter(
@@ -50,16 +61,12 @@ public static class OtlpFileTracingExtensions
 
         name ??= Options.DefaultName;
 
-        if (configure != null)
-        {
-            tracerProviderBuilder.ConfigureServices(services =>
-                services.Configure(name, configure)
-            );
-        }
-
         return tracerProviderBuilder.AddProcessor(sp =>
         {
-            var options = sp.GetRequiredService<IOptionsMonitor<OtlpFileOptions>>().Get(name);
+            var options = sp.GetRequiredService<IOptionsMonitor<OtlpFileOptions>>()
+                .Get(name)
+                .Clone();
+            configure?.Invoke(options);
 
             return new SimpleActivityExportProcessor(new OtlpFileActivityExporter(options));
         });

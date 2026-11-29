@@ -65,13 +65,7 @@ internal sealed class OtlpFileActivityExporter : OtlpFileExporter<Activity>
 
         tracesData.ResourceSpans.Add(resourceSpans);
 
-        var console = this.Options.Console;
-        lock (console.SyncRoot)
-        {
-            // Serialize directly to output stream in OTLP JSON Protobuf Encoding
-            var stream = console.OpenStandardOutput();
-            OtlpJsonSerializer.SerializeTracesData(tracesData, stream);
-        }
+        WriteSerialized(stream => OtlpJsonSerializer.SerializeTracesData(tracesData, stream));
 
         return ExportResult.Success;
     }

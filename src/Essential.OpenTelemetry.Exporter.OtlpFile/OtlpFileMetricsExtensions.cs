@@ -38,6 +38,17 @@ public static class OtlpFileMetricsExtensions
     /// </summary>
     /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
     /// <param name="name">Optional name which is used when retrieving options.</param>
+    /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
+    public static MeterProviderBuilder AddOtlpFileExporter(
+        this MeterProviderBuilder builder,
+        string? name
+    ) => AddOtlpFileExporter(builder, name, configureExporter: null, configurePeriodicReader: null);
+
+    /// <summary>
+    /// Adds OTLP File exporter to the MeterProvider.
+    /// </summary>
+    /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
+    /// <param name="name">Optional name which is used when retrieving options.</param>
     /// <param name="configure">Optional callback action for configuring <see cref="OtlpFileOptions"/>.</param>
     /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
     public static MeterProviderBuilder AddOtlpFileExporter(
@@ -86,11 +97,6 @@ public static class OtlpFileMetricsExtensions
 
         name ??= Options.DefaultName;
 
-        if (configureExporter != null)
-        {
-            builder.ConfigureServices(services => services.Configure(name, configureExporter));
-        }
-
         if (configurePeriodicReader != null)
         {
             builder.ConfigureServices(services =>
@@ -101,7 +107,10 @@ public static class OtlpFileMetricsExtensions
         return builder.AddReader(sp =>
         {
             var exporterOptions = sp.GetRequiredService<IOptionsMonitor<OtlpFileOptions>>()
-                .Get(name);
+                .Get(name)
+                .Clone();
+            configureExporter?.Invoke(exporterOptions);
+
             var periodicReaderOptions = sp.GetRequiredService<
                 IOptionsMonitor<PeriodicExportingMetricReaderOptions>
             >()

@@ -32,6 +32,9 @@ internal abstract class OtlpFileExporter<T> : BaseExporter<T>
 
     private const long NanosecondsPerTick = 1_000_000 / TimeSpan.TicksPerMillisecond;
 
+    private readonly IOtlpOutput output;
+    private bool disposed;
+
     /// <summary>
     /// Gets the configuration options for the exporter.
     /// </summary>
@@ -44,6 +47,46 @@ internal abstract class OtlpFileExporter<T> : BaseExporter<T>
     protected OtlpFileExporter(OtlpFileOptions options)
     {
         this.Options = options ?? new OtlpFileOptions();
+        this.output = CreateOutput(this.Options);
+    }
+
+    private static IOtlpOutput CreateOutput(OtlpFileOptions options)
+    {
+        return new ConsoleOtlpOutput(options.Console);
+    }
+
+    /// <summary>
+    /// Serializes an OTLP message into a buffer and writes it to the configured output.
+    /// </summary>
+    /// <param name="serializeAction">Action that serializes the OTLP message to a stream.</param>
+    protected void WriteSerialized(Action<Stream> serializeAction)
+    {
+        using var buffer = new MemoryStream();
+        serializeAction(buffer);
+        this.output.Write(buffer.GetBuffer(), 0, (int)buffer.Length);
+    }
+
+    /// <inheritdoc/>
+    protected override bool OnForceFlush(int timeoutMilliseconds)
+    {
+        this.output.Flush();
+        return true;
+    }
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        if (!this.disposed)
+        {
+            if (disposing)
+            {
+                this.output.Dispose();
+            }
+
+            this.disposed = true;
+        }
+
+        base.Dispose(disposing);
     }
 
     /// <summary>

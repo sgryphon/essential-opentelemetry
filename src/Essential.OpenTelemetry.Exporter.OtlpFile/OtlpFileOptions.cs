@@ -14,4 +14,13 @@ public class OtlpFileOptions
     /// Gets or sets the output to use for writing. Defaults to SystemConsole (stdout).
     /// </summary>
     internal IConsole Console { get; set; } = sharedSystemConsole;
+
+    /// <summary>
+    /// Creates a shallow copy of the options so per-exporter configuration callbacks
+    /// do not mutate shared options instances.
+    /// </summary>
+    internal OtlpFileOptions Clone()
+    {
+        return new OtlpFileOptions { Console = this.Console };
+    }
 }

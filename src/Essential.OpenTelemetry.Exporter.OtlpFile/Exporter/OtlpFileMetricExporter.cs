@@ -24,7 +24,6 @@ internal sealed class OtlpFileMetricExporter : OtlpFileExporter<Metric>
     /// <inheritdoc/>
     public override ExportResult Export(in Batch<Metric> batch)
     {
-        var console = this.Options.Console;
         var resource = CreateProtoResource();
 
         // Output one JSONL line per metric (unbatched, unlike the Collector file exporter)
@@ -53,12 +52,7 @@ internal sealed class OtlpFileMetricExporter : OtlpFileExporter<Metric>
             resourceMetrics.ScopeMetrics.Add(scopeMetrics);
             metricsData.ResourceMetrics.Add(resourceMetrics);
 
-            lock (console.SyncRoot)
-            {
-                // Serialize directly to output stream in OTLP JSON Protobuf Encoding
-                var stream = console.OpenStandardOutput();
-                OtlpJsonSerializer.SerializeMetricsData(metricsData, stream);
-            }
+            WriteSerialized(stream => OtlpJsonSerializer.SerializeMetricsData(metricsData, stream));
         }
 
         return ExportResult.Success;
