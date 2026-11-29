@@ -46,11 +46,11 @@ builder.Services.AddOpenTelemetry()
     });
 ```
 
-To write to stdout instead, for example in containerized environments (Docker, Kubernetes, or PaaS) where a log collector scrapes container stdout, omit `Path` and call `AddOtlpFileExporter()` with no options.
+To write to stdout instead, for example in containerized environments (Docker, Kubernetes, or PaaS) where a log collector scrapes container stdout, omit `Path` and call `AddOtlpFileExporter()` with no options. Note that while the OpenTelemetry specification recommends writing different signals (logs, traces, and metrics) to separate files, writing to stdout naturally mixes all signals on the same stream.
 
 ## Writing to files with `appsettings.json`
 
-Configure named `OtlpFileOptions` sections (matching the OpenTelemetry Collector `fileexporter` pattern) to write each signal to its own file:
+Configure named `OtlpFileOptions` sections (matching the OpenTelemetry Collector `fileexporter` pattern) to write each signal to its own file, as recommended by the OpenTelemetry specification:
 
 ```json
 {
@@ -91,19 +91,23 @@ builder
 
 Available `OtlpFileOptions` properties:
 
-- `Path`: File path to write to. When `null` or empty, writes to stdout.
-- `Append`: `true` to append to an existing file, `false` (default) to truncate on open. Cannot be combined with active `Rotation`.
+- `Path`: File path to write to. When `null` or empty, writes to stdout. Relative paths resolve against the current working directory (matching the OpenTelemetry Collector).
+- `Append`: `true` to append to an existing file, `false` (default) to truncate on open. Cannot be combined with active `Rotation` (rotation always preserves the existing active file across restarts).
 - `CreateDirectory`: `true` to create the parent directory if it does not exist, `false` (default).
-- `Rotation`: Optional `OtlpFileRotationOptions` (when `null`, rotation is disabled):
+- `Rotation`: Optional `OtlpFileRotationOptions` (when `null`, rotation is disabled). Note that an empty `"Rotation": {}` section in `IConfiguration` binds to `null` and leaves rotation disabled; specify at least one property such as `"Rotation": { "Enabled": true }`:
   - `Enabled`: `true` (default) to enable rotation, `false` to disable without removing settings.
   - `MaxMegabytes`: Maximum size in megabytes before rotating (fractional values such as `0.001` are supported). Defaults to `100`.
   - `MaxDays`: Maximum number of days to retain rotated backups (fractional values are supported; `null` or `0` = unlimited). Defaults to `null`.
   - `MaxBackups`: Maximum number of rotated backups to retain (`0` = unlimited). Defaults to `100`.
   - `LocalTime`: `true` to format rotated timestamps in local time, `false` (default) for UTC.
 
-When a file reaches `MaxMegabytes`, it is renamed with a timestamp and `-size` suffix before the extension (for example, `logs-2026-11-29T05-02-14.173-size.jsonl`), a fresh active file is opened at `Path`, and older backups exceeding `MaxDays` or `MaxBackups` are removed.
+When rotation is enabled:
 
-When multiple exporters write to the same `Path`, they share a single writer whose rotation settings come from the first exporter initialized for that path. Use matching `Rotation` settings for all exporters sharing a path (for example, via a shared `Configure<OtlpFileOptions>` registration).
+- The active file at `Path` is kept (opened in append mode) across process restarts rather than truncated, and existing backups exceeding `MaxDays` or `MaxBackups` are pruned on startup.
+- When a write would cause the active file to exceed `MaxMegabytes`, it is renamed with a timestamp and `-size` suffix before the extension (for example, `logs-2026-11-29T05-02-14.173-size.jsonl`), a fresh active file is opened at `Path`, and older backups exceeding `MaxDays` or `MaxBackups` are removed.
+- A single record larger than `MaxMegabytes` is written to its own file (which then exceeds the configured limit) rather than being dropped.
+
+When multiple exporters in the same process write to the same `Path`, they share a single writer whose rotation settings come from the first exporter initialized for that path. Use matching `Rotation` settings for all exporters sharing a path (for example, via a shared `Configure<OtlpFileOptions>` registration). Only one process should write to a given `Path`; concurrent writes from multiple processes to the same file are not synchronized.
 
 See [SimpleOtlpFile](https://github.com/sgryphon/essential-opentelemetry/tree/main/examples/SimpleOtlpFile) for a complete working example.
 
