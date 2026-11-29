@@ -44,6 +44,18 @@ dotnet reportgenerator -reports:"./coverage/**/coverage.cobertura.xml" -targetdi
 
 Then open `./coverage-report/index.html` in a browser to view the results.
 
+## Public API Validation
+
+`Essential.OpenTelemetry.Exporter.OtlpFile` uses [Microsoft.CodeAnalysis.PublicApiAnalyzers](https://github.com/dotnet/roslyn/blob/main/src/RoslynAnalyzers/PublicApiAnalyzers/PublicApiAnalyzers.Help.md) to track its public API in `.publicApi/PublicAPI.Shipped.txt` and `.publicApi/PublicAPI.Unshipped.txt`. Mismatches (`RS0016`/`RS0017`) warn in `Debug` and fail the build in `Release` and CI (`CI=true`).
+
+To validate locally:
+
+```powershell
+dotnet build src/Essential.OpenTelemetry.Exporter.OtlpFile --configuration Release
+```
+
+Update `.publicApi/PublicAPI.Unshipped.txt` when changing public APIs, and merge it into `PublicAPI.Shipped.txt` for stable releases.
+
 ## Versioning
 
 This project uses [GitVersion](https://gitversion.net/) with **Mainline** mode for semantic versioning automatically calculated from Git history.
