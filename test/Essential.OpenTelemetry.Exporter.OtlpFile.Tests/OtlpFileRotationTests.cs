@@ -383,6 +383,342 @@ public class OtlpFileRotationTests
         );
     }
 
+    [Fact]
+    public void RetentionMaxBackupsDeletesOldestBackupsTest()
+    {
+        // Arrange
+        var mockFileSystem = new MockFileSystem();
+        mockFileSystem.AddDirectory("/logs");
+        var startTime = new DateTimeOffset(2026, 11, 29, 10, 0, 0, 0, TimeSpan.Zero);
+        var timeProvider = new MockTimeProvider(startTime);
+
+        using (
+            var loggerFactory = LoggerFactory.Create(logging =>
+                logging.AddOpenTelemetry(options =>
+                {
+                    options.AddOtlpFileExporter(configure =>
+                    {
+                        configure.Path = "/logs/data.jsonl";
+                        configure.Rotation = new OtlpFileRotationOptions
+                        {
+                            MaxBytesOverride = 50,
+                            MaxBackups = 2,
+                        };
+                        configure.FileSystem = mockFileSystem;
+                        configure.TimeProvider = timeProvider;
+                    });
+                })
+            )
+        )
+        {
+            var logger = loggerFactory.CreateLogger<OtlpFileRotationTests>();
+
+            // Act - 5 writes trigger 4 rotations (at t+1m, t+2m, t+3m, t+4m)
+            for (var i = 0; i < 5; i++)
+            {
+                timeProvider.UtcNow = startTime.AddMinutes(i);
+#pragma warning disable CA1848
+                logger.LogInformation("Message {Index}", i);
+#pragma warning restore CA1848
+            }
+        }
+
+        // Assert - only active file + 2 newest rotated backups remain
+        Assert.True(mockFileSystem.FileExists("/logs/data.jsonl"));
+        Assert.False(mockFileSystem.FileExists("/logs/data-2026-11-29T10-01-00.000-size.jsonl"));
+        Assert.False(mockFileSystem.FileExists("/logs/data-2026-11-29T10-02-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-29T10-03-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-29T10-04-00.000-size.jsonl"));
+        Assert.Equal(3, mockFileSystem.Directory.GetFiles("/logs").Length);
+    }
+
+    [Fact]
+    public void RetentionMaxDaysDeletesExpiredBackupsTest()
+    {
+        // Arrange
+        var mockFileSystem = new MockFileSystem(
+            new Dictionary<string, MockFileData>
+            {
+                ["/logs/data-2026-11-20T10-00-00.000-size.jsonl"] = new MockFileData("old1\n"),
+                ["/logs/data-2026-11-25T10-00-00.000-size.jsonl"] = new MockFileData("old2\n"),
+                ["/logs/data-2026-11-27T10-00-00.000-size.jsonl"] = new MockFileData("recent\n"),
+            }
+        );
+        var timeProvider = new MockTimeProvider(
+            new DateTimeOffset(2026, 11, 29, 10, 0, 0, 0, TimeSpan.Zero)
+        );
+
+        using (
+            var loggerFactory = LoggerFactory.Create(logging =>
+                logging.AddOpenTelemetry(options =>
+                {
+                    options.AddOtlpFileExporter(configure =>
+                    {
+                        configure.Path = "/logs/data.jsonl";
+                        configure.Rotation = new OtlpFileRotationOptions
+                        {
+                            MaxBytesOverride = 50,
+                            MaxDays = 3,
+                            MaxBackups = 100,
+                        };
+                        configure.FileSystem = mockFileSystem;
+                        configure.TimeProvider = timeProvider;
+                    });
+                })
+            )
+        )
+        {
+            var logger = loggerFactory.CreateLogger<OtlpFileRotationTests>();
+
+            // Act - two writes trigger one rotation at 2026-11-29T10:00:00 (cutoff = 2026-11-26T10:00:00)
+#pragma warning disable CA1848
+            logger.LogInformation("First message");
+            logger.LogInformation("Second message");
+#pragma warning restore CA1848
+        }
+
+        // Assert - files before Nov 26 deleted; Nov 27 and Nov 29 kept
+        Assert.False(mockFileSystem.FileExists("/logs/data-2026-11-20T10-00-00.000-size.jsonl"));
+        Assert.False(mockFileSystem.FileExists("/logs/data-2026-11-25T10-00-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-27T10-00-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-29T10-00-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data.jsonl"));
+    }
+
+    [Fact]
+    public void RetentionMaxDaysNullRetainsOldBackupsTest()
+    {
+        // Arrange
+        var mockFileSystem = new MockFileSystem(
+            new Dictionary<string, MockFileData>
+            {
+                ["/logs/data-2025-01-01T00-00-00.000-size.jsonl"] = new MockFileData("ancient\n"),
+            }
+        );
+        var timeProvider = new MockTimeProvider(
+            new DateTimeOffset(2026, 11, 29, 10, 0, 0, 0, TimeSpan.Zero)
+        );
+
+        using (
+            var loggerFactory = LoggerFactory.Create(logging =>
+                logging.AddOpenTelemetry(options =>
+                {
+                    options.AddOtlpFileExporter(configure =>
+                    {
+                        configure.Path = "/logs/data.jsonl";
+                        configure.Rotation = new OtlpFileRotationOptions
+                        {
+                            MaxBytesOverride = 50,
+                            MaxDays = null,
+                            MaxBackups = 10,
+                        };
+                        configure.FileSystem = mockFileSystem;
+                        configure.TimeProvider = timeProvider;
+                    });
+                })
+            )
+        )
+        {
+            var logger = loggerFactory.CreateLogger<OtlpFileRotationTests>();
+
+            // Act
+#pragma warning disable CA1848
+            logger.LogInformation("First message");
+            logger.LogInformation("Second message");
+#pragma warning restore CA1848
+        }
+
+        // Assert
+        Assert.True(mockFileSystem.FileExists("/logs/data-2025-01-01T00-00-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-29T10-00-00.000-size.jsonl"));
+    }
+
+    [Fact]
+    public void RetentionMaxBackupsAndMaxDaysCombinedTest()
+    {
+        // Arrange
+        var mockFileSystem = new MockFileSystem(
+            new Dictionary<string, MockFileData>
+            {
+                ["/logs/data-2026-11-20T10-00-00.000-size.jsonl"] = new MockFileData("expired\n"),
+                ["/logs/data-2026-11-27T10-00-00.000-size.jsonl"] = new MockFileData("recent1\n"),
+                ["/logs/data-2026-11-28T10-00-00.000-size.jsonl"] = new MockFileData("recent2\n"),
+            }
+        );
+        var timeProvider = new MockTimeProvider(
+            new DateTimeOffset(2026, 11, 29, 10, 0, 0, 0, TimeSpan.Zero)
+        );
+
+        using (
+            var loggerFactory = LoggerFactory.Create(logging =>
+                logging.AddOpenTelemetry(options =>
+                {
+                    options.AddOtlpFileExporter(configure =>
+                    {
+                        configure.Path = "/logs/data.jsonl";
+                        configure.Rotation = new OtlpFileRotationOptions
+                        {
+                            MaxBytesOverride = 50,
+                            MaxDays = 5,
+                            MaxBackups = 2,
+                        };
+                        configure.FileSystem = mockFileSystem;
+                        configure.TimeProvider = timeProvider;
+                    });
+                })
+            )
+        )
+        {
+            var logger = loggerFactory.CreateLogger<OtlpFileRotationTests>();
+
+            // Act - creates Nov 29 backup; Nov 20 expires by MaxDays, Nov 27 pruned by MaxBackups=2
+#pragma warning disable CA1848
+            logger.LogInformation("First message");
+            logger.LogInformation("Second message");
+#pragma warning restore CA1848
+        }
+
+        // Assert
+        Assert.False(mockFileSystem.FileExists("/logs/data-2026-11-20T10-00-00.000-size.jsonl"));
+        Assert.False(mockFileSystem.FileExists("/logs/data-2026-11-27T10-00-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-28T10-00-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-29T10-00-00.000-size.jsonl"));
+    }
+
+    [Fact]
+    public void RetentionMaxBackupsZeroDisablesCountLimitTest()
+    {
+        // Arrange
+        var mockFileSystem = new MockFileSystem();
+        mockFileSystem.AddDirectory("/logs");
+        var startTime = new DateTimeOffset(2026, 11, 29, 10, 0, 0, 0, TimeSpan.Zero);
+        var timeProvider = new MockTimeProvider(startTime);
+
+        using (
+            var loggerFactory = LoggerFactory.Create(logging =>
+                logging.AddOpenTelemetry(options =>
+                {
+                    options.AddOtlpFileExporter(configure =>
+                    {
+                        configure.Path = "/logs/data.jsonl";
+                        configure.Rotation = new OtlpFileRotationOptions
+                        {
+                            MaxBytesOverride = 50,
+                            MaxBackups = 0,
+                        };
+                        configure.FileSystem = mockFileSystem;
+                        configure.TimeProvider = timeProvider;
+                    });
+                })
+            )
+        )
+        {
+            var logger = loggerFactory.CreateLogger<OtlpFileRotationTests>();
+
+            // Act - 4 writes trigger 3 rotations
+            for (var i = 0; i < 4; i++)
+            {
+                timeProvider.UtcNow = startTime.AddMinutes(i);
+#pragma warning disable CA1848
+                logger.LogInformation("Message {Index}", i);
+#pragma warning restore CA1848
+            }
+        }
+
+        // Assert - active file + all 3 rotated backups retained
+        Assert.Equal(4, mockFileSystem.Directory.GetFiles("/logs").Length);
+    }
+
+    [Fact]
+    public void RetentionIgnoresUnrelatedFilesInDirectoryTest()
+    {
+        // Arrange
+        var mockFileSystem = new MockFileSystem(
+            new Dictionary<string, MockFileData>
+            {
+                ["/logs/other.jsonl"] = new MockFileData("other\n"),
+                ["/logs/traces-2020-01-01T00-00-00.000-size.jsonl"] = new MockFileData("traces\n"),
+                ["/logs/data-not-a-timestamp-size.jsonl"] = new MockFileData("custom\n"),
+                ["/logs/data-2020-01-01T00-00-00.000-size.txt"] = new MockFileData("wrongext\n"),
+                ["/logs/data-2020-01-01T00-00-00.000-size.jsonl"] = new MockFileData("expired\n"),
+            }
+        );
+        var timeProvider = new MockTimeProvider(
+            new DateTimeOffset(2026, 11, 29, 10, 0, 0, 0, TimeSpan.Zero)
+        );
+
+        using (
+            var loggerFactory = LoggerFactory.Create(logging =>
+                logging.AddOpenTelemetry(options =>
+                {
+                    options.AddOtlpFileExporter(configure =>
+                    {
+                        configure.Path = "/logs/data.jsonl";
+                        configure.Rotation = new OtlpFileRotationOptions
+                        {
+                            MaxBytesOverride = 50,
+                            MaxDays = 1,
+                            MaxBackups = 1,
+                        };
+                        configure.FileSystem = mockFileSystem;
+                        configure.TimeProvider = timeProvider;
+                    });
+                })
+            )
+        )
+        {
+            var logger = loggerFactory.CreateLogger<OtlpFileRotationTests>();
+
+            // Act
+#pragma warning disable CA1848
+            logger.LogInformation("First message");
+            logger.LogInformation("Second message");
+#pragma warning restore CA1848
+        }
+
+        // Assert - only the matching expired backup is deleted; all unrelated files stay
+        Assert.False(mockFileSystem.FileExists("/logs/data-2020-01-01T00-00-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/other.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/traces-2020-01-01T00-00-00.000-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-not-a-timestamp-size.jsonl"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-2020-01-01T00-00-00.000-size.txt"));
+        Assert.True(mockFileSystem.FileExists("/logs/data-2026-11-29T10-00-00.000-size.jsonl"));
+    }
+
+    [Fact]
+    public void RetentionNegativeMaxBackupsThrowsTest()
+    {
+        // Arrange
+        var mockFileSystem = new MockFileSystem();
+        mockFileSystem.AddDirectory("/logs");
+        var options = new OtlpFileOptions
+        {
+            Path = "/logs/data.jsonl",
+            Rotation = new OtlpFileRotationOptions { MaxBackups = -1 },
+            FileSystem = mockFileSystem,
+        };
+
+        // Act & Assert
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OtlpFileLogRecordExporter(options));
+    }
+
+    [Fact]
+    public void RetentionNegativeMaxDaysThrowsTest()
+    {
+        // Arrange
+        var mockFileSystem = new MockFileSystem();
+        mockFileSystem.AddDirectory("/logs");
+        var options = new OtlpFileOptions
+        {
+            Path = "/logs/data.jsonl",
+            Rotation = new OtlpFileRotationOptions { MaxDays = -1 },
+            FileSystem = mockFileSystem,
+        };
+
+        // Act & Assert
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OtlpFileLogRecordExporter(options));
+    }
+
     private static List<string> ReadLines(MockFileSystem fileSystem, string path)
     {
         return fileSystem

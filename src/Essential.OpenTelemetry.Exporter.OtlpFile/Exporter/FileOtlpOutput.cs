@@ -44,6 +44,24 @@ internal sealed class FileOtlpOutput : IOtlpOutput
                     "Rotation MaxMegabytes must be greater than zero."
                 );
             }
+
+            if (options.Rotation.MaxBackups < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(options),
+                    options.Rotation.MaxBackups,
+                    "Rotation MaxBackups must not be negative."
+                );
+            }
+
+            if (options.Rotation.MaxDays.HasValue && options.Rotation.MaxDays.Value < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(options),
+                    options.Rotation.MaxDays.Value,
+                    "Rotation MaxDays must not be negative."
+                );
+            }
         }
     }
 

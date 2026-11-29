@@ -20,6 +20,19 @@ public class OtlpFileRotationOptions
     public int MaxMegabytes { get; set; } = 100;
 
     /// <summary>
+    /// Gets or sets the maximum number of days to retain rotated telemetry files based on the
+    /// timestamp encoded in their filename. <c>null</c> or <c>0</c> means unlimited.
+    /// Defaults to <c>null</c>.
+    /// </summary>
+    public int? MaxDays { get; set; }
+
+    /// <summary>
+    /// Gets or sets the maximum number of rotated telemetry backup files to retain.
+    /// <c>0</c> means unlimited. Defaults to 100.
+    /// </summary>
+    public int MaxBackups { get; set; } = 100;
+
+    /// <summary>
     /// Gets or sets a value indicating whether timestamps in rotated backup filenames
     /// use the host's local time (<c>true</c>) or UTC (<c>false</c>). Defaults to <c>false</c>.
     /// </summary>
@@ -44,6 +57,8 @@ public class OtlpFileRotationOptions
         {
             Enabled = this.Enabled,
             MaxMegabytes = this.MaxMegabytes,
+            MaxDays = this.MaxDays,
+            MaxBackups = this.MaxBackups,
             LocalTime = this.LocalTime,
             MaxBytesOverride = this.MaxBytesOverride,
         };

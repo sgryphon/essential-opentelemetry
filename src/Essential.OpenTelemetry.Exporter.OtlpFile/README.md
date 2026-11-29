@@ -4,12 +4,13 @@ OTLP File exporter for OpenTelemetry .NET that outputs OpenTelemetry signals to 
 
 This exporter is part of the [Essential .NET OpenTelemetry](https://github.com/sgryphon/essential-opentelemetry) project, which provides guidance, additional exporters, and extensions for .NET OpenTelemetry implementations.
 
-NOTE: This alpha version supports stdout and file output (`Path`, `Append`, `CreateDirectory`). File rotation options based on the Collector format are coming in a future update.
+NOTE: This alpha version supports stdout output, file output (`Path`, `Append`, `CreateDirectory`), and size-based file rotation with retention (`Rotation`) aligned with the OpenTelemetry Collector `fileexporter`.
 
 ## Features
 
 - Outputs logs, traces, and metrics in OTLP protobuf JSON format (one JSON object per line)
 - Writes to stdout by default, or to configured file paths (per signal or shared)
+- Size-based file rotation with `MaxMegabytes`, `MaxBackups`, `MaxDays`, and `LocalTime`
 - Compatible with OpenTelemetry Collector file exporter/receiver
 - Supports structured logging with semantic attributes
 
@@ -84,7 +85,13 @@ Configure named `OtlpFileOptions` sections (matching the OpenTelemetry Collector
   "OtlpFile": {
     "Logs": {
       "Path": "output/logs.jsonl",
-      "CreateDirectory": true
+      "CreateDirectory": true,
+      "Rotation": {
+        "MaxMegabytes": 10,
+        "MaxDays": 7,
+        "MaxBackups": 5,
+        "LocalTime": false
+      }
     },
     "Traces": {
       "Path": "output/traces.jsonl",
@@ -113,8 +120,16 @@ builder
 Available `OtlpFileOptions` properties:
 
 - `Path`: File path to write to. When `null` or empty, writes to stdout.
-- `Append`: `true` to append to an existing file, `false` (default) to truncate on open.
+- `Append`: `true` to append to an existing file, `false` (default) to truncate on open. Cannot be combined with active `Rotation`.
 - `CreateDirectory`: `true` to create the parent directory if it does not exist, `false` (default).
+- `Rotation`: Optional `OtlpFileRotationOptions` (when `null`, rotation is disabled):
+  - `Enabled`: `true` (default) to enable rotation, `false` to disable without removing settings.
+  - `MaxMegabytes`: Maximum size in megabytes before rotating. Defaults to `100`.
+  - `MaxDays`: Maximum number of days to retain rotated backups (`null` or `0` = unlimited). Defaults to `null`.
+  - `MaxBackups`: Maximum number of rotated backups to retain (`0` = unlimited). Defaults to `100`.
+  - `LocalTime`: `true` to format rotated timestamps in local time, `false` (default) for UTC.
+
+When a file reaches `MaxMegabytes`, it is renamed with a timestamp and `-size` suffix before the extension (for example, `logs-2026-11-29T05-02-14.173-size.jsonl`), a fresh active file is opened at `Path`, and older backups exceeding `MaxDays` or `MaxBackups` are removed.
 
 ### Output Format
 

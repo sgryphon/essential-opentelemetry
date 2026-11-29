@@ -16,6 +16,10 @@ Essential.OpenTelemetry.OtlpFileRotationOptions.Enabled.get -> bool
 Essential.OpenTelemetry.OtlpFileRotationOptions.Enabled.set -> void
 Essential.OpenTelemetry.OtlpFileRotationOptions.LocalTime.get -> bool
 Essential.OpenTelemetry.OtlpFileRotationOptions.LocalTime.set -> void
+Essential.OpenTelemetry.OtlpFileRotationOptions.MaxBackups.get -> int
+Essential.OpenTelemetry.OtlpFileRotationOptions.MaxBackups.set -> void
+Essential.OpenTelemetry.OtlpFileRotationOptions.MaxDays.get -> int?
+Essential.OpenTelemetry.OtlpFileRotationOptions.MaxDays.set -> void
 Essential.OpenTelemetry.OtlpFileRotationOptions.MaxMegabytes.get -> int
 Essential.OpenTelemetry.OtlpFileRotationOptions.MaxMegabytes.set -> void
 Essential.OpenTelemetry.OtlpFileRotationOptions.OtlpFileRotationOptions() -> void

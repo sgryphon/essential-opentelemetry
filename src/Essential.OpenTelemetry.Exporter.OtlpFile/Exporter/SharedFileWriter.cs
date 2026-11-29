@@ -10,9 +10,12 @@ namespace Essential.OpenTelemetry.Exporter;
 internal sealed class SharedFileWriter
 {
     private const string TimestampFormat = "yyyy-MM-ddTHH-mm-ss.fff";
+    private const string RotationReasonSuffix = "-size";
 
     private readonly object syncRoot = new();
     private readonly long? maxBytes;
+    private readonly int maxBackups;
+    private readonly int? maxDays;
     private readonly bool localTime;
     private readonly TimeProvider timeProvider;
     private Stream stream;
@@ -44,6 +47,8 @@ internal sealed class SharedFileWriter
         if (rotation != null && rotation.Enabled)
         {
             this.maxBytes = rotation.MaxBytes;
+            this.maxBackups = rotation.MaxBackups;
+            this.maxDays = rotation.MaxDays;
             this.localTime = rotation.LocalTime;
         }
 
@@ -160,25 +165,25 @@ internal sealed class SharedFileWriter
         this.stream.Flush();
         this.stream.Dispose();
 
-        var rotatedPath = GetRotatedFilePath();
+        var now = this.localTime ? this.timeProvider.GetLocalNow() : this.timeProvider.GetUtcNow();
+        var rotatedPath = GetRotatedFilePath(now);
         this.FileSystem.File.Move(this.FullPath, rotatedPath);
 
         this.stream = OpenStream(this.FileSystem, this.FullPath, append: false);
         this.currentBytes = 0;
+
+        CleanupBackups(now);
     }
 
-    private string GetRotatedFilePath()
+    private string GetRotatedFilePath(DateTimeOffset now)
     {
-        var timestamp = this.localTime
-            ? this.timeProvider.GetLocalNow()
-            : this.timeProvider.GetUtcNow();
-        var formattedTimestamp = timestamp.ToString(TimestampFormat, CultureInfo.InvariantCulture);
+        var formattedTimestamp = now.ToString(TimestampFormat, CultureInfo.InvariantCulture);
 
         var directory = this.FileSystem.Path.GetDirectoryName(this.FullPath);
         var nameWithoutExtension = this.FileSystem.Path.GetFileNameWithoutExtension(this.FullPath);
         var extension = this.FileSystem.Path.GetExtension(this.FullPath);
 
-        var baseName = $"{nameWithoutExtension}-{formattedTimestamp}-size";
+        var baseName = $"{nameWithoutExtension}-{formattedTimestamp}{RotationReasonSuffix}";
         var candidate = BuildPath(directory, $"{baseName}{extension}");
 
         var suffix = 1;
@@ -192,6 +197,156 @@ internal sealed class SharedFileWriter
         }
 
         return candidate;
+    }
+
+    private void CleanupBackups(DateTimeOffset now)
+    {
+        var enforceMaxDays = this.maxDays.HasValue && this.maxDays.Value > 0;
+        var enforceMaxBackups = this.maxBackups > 0;
+
+        if (!enforceMaxDays && !enforceMaxBackups)
+        {
+            return;
+        }
+
+        var directory = this.FileSystem.Path.GetDirectoryName(this.FullPath);
+        if (directory == null || directory.Length == 0)
+        {
+            directory = ".";
+        }
+
+        if (!this.FileSystem.Directory.Exists(directory))
+        {
+            return;
+        }
+
+        var nameWithoutExtension = this.FileSystem.Path.GetFileNameWithoutExtension(this.FullPath);
+        var extension = this.FileSystem.Path.GetExtension(this.FullPath);
+        var prefix = $"{nameWithoutExtension}-";
+
+        var backups = new List<(string Path, DateTime Timestamp, int Suffix)>();
+
+        foreach (var filePath in this.FileSystem.Directory.GetFiles(directory))
+        {
+            var fileName = this.FileSystem.Path.GetFileName(filePath);
+            if (
+                TryParseBackupFileName(
+                    fileName,
+                    prefix,
+                    extension,
+                    out var timestamp,
+                    out var suffix
+                )
+            )
+            {
+                backups.Add((filePath, timestamp, suffix));
+            }
+        }
+
+        if (backups.Count == 0)
+        {
+            return;
+        }
+
+        backups.Sort(
+            static (a, b) =>
+            {
+                var timeComparison = b.Timestamp.CompareTo(a.Timestamp);
+                return timeComparison != 0 ? timeComparison : b.Suffix.CompareTo(a.Suffix);
+            }
+        );
+
+        var cutoff = enforceMaxDays
+            ? now.DateTime.AddDays(-this.maxDays!.Value)
+            : DateTime.MinValue;
+        var retainedCount = 0;
+
+        foreach (var backup in backups)
+        {
+            var expired = enforceMaxDays && backup.Timestamp < cutoff;
+            var exceedsCount = enforceMaxBackups && retainedCount >= this.maxBackups;
+
+            if (expired || exceedsCount)
+            {
+                try
+                {
+                    this.FileSystem.File.Delete(backup.Path);
+                }
+                catch (IOException)
+                {
+                    // Ignore transient file lock errors during best-effort backup pruning
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Ignore permission errors during best-effort backup pruning
+                }
+            }
+            else
+            {
+                retainedCount++;
+            }
+        }
+    }
+
+    private static bool TryParseBackupFileName(
+        string fileName,
+        string prefix,
+        string extension,
+        out DateTime timestamp,
+        out int suffix
+    )
+    {
+        timestamp = default;
+        suffix = 0;
+
+        if (
+            !fileName.StartsWith(prefix, StringComparison.Ordinal)
+            || !fileName.EndsWith(extension, StringComparison.Ordinal)
+        )
+        {
+            return false;
+        }
+
+        var middleLength = fileName.Length - prefix.Length - extension.Length;
+        var minLength = TimestampFormat.Length + RotationReasonSuffix.Length;
+        if (middleLength < minLength)
+        {
+            return false;
+        }
+
+        var middle = fileName.Substring(prefix.Length, middleLength);
+        var timestampPart = middle.Substring(0, TimestampFormat.Length);
+        var remainder = middle.Substring(TimestampFormat.Length);
+
+        if (remainder == RotationReasonSuffix)
+        {
+            suffix = 0;
+        }
+        else if (
+            remainder.StartsWith(RotationReasonSuffix + "-", StringComparison.Ordinal)
+            && int.TryParse(
+                remainder.Substring(RotationReasonSuffix.Length + 1),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out suffix
+            )
+            && suffix > 0
+        )
+        {
+            // Valid disambiguated backup suffix
+        }
+        else
+        {
+            return false;
+        }
+
+        return DateTime.TryParseExact(
+            timestampPart,
+            TimestampFormat,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out timestamp
+        );
     }
 
     private string BuildPath(string? directory, string fileName)
