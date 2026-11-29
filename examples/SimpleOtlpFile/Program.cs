@@ -68,12 +68,39 @@ var meterProvider = host.Services.GetRequiredService<MeterProvider>();
 var requestCounter = meter.CreateCounter<int>("requests", "count", "Number of requests");
 
 Console.WriteLine($"Running on {FrameworkVersion} - writing OTLP JSONL to output/*.jsonl");
+Console.WriteLine(
+    "Run for 5-10 seconds to test file rotation (rotates ~1 file/sec, max 5 backups). Press Ctrl+C to exit."
+);
 
-// Create a simple activity (span)
-using (var activity = activitySource.StartActivity("SampleOperation"))
+using var cts = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) =>
 {
-    logger.HelloWorld(FrameworkVersion);
-    requestCounter.Add(1);
+    e.Cancel = true;
+    cts.Cancel();
+};
+
+var iteration = 0;
+while (!cts.IsCancellationRequested)
+{
+    iteration++;
+
+    // Create a simple activity (span)
+    using (var activity = activitySource.StartActivity("SampleOperation"))
+    {
+        logger.HelloWorld(FrameworkVersion, iteration);
+        requestCounter.Add(1);
+    }
+
+    meterProvider.ForceFlush();
+
+    try
+    {
+        await Task.Delay(TimeSpan.FromSeconds(1), cts.Token);
+    }
+    catch (OperationCanceledException)
+    {
+        break;
+    }
 }
 
 // Force flush to ensure all telemetry is exported before exit
@@ -83,6 +110,13 @@ tracerProvider.ForceFlush();
 // Source-generated log methods
 internal static partial class LoggerExtensions
 {
-    [LoggerMessage(Level = LogLevel.Information, Message = "Hello world from {FrameworkVersion}")]
-    public static partial void HelloWorld(this ILogger logger, string frameworkVersion);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Hello world from {FrameworkVersion} (iteration {Iteration})"
+    )]
+    public static partial void HelloWorld(
+        this ILogger logger,
+        string frameworkVersion,
+        int iteration
+    );
 }
