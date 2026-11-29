@@ -67,9 +67,7 @@ internal sealed class OtlpFileLogRecordExporter : OtlpFileExporter<SdkLogs.LogRe
 
         logsData.ResourceLogs.Add(resourceLogs);
 
-        WriteSerialized(stream => OtlpJsonSerializer.SerializeLogsData(logsData, stream));
-
-        return ExportResult.Success;
+        return WriteSerialized(stream => OtlpJsonSerializer.SerializeLogsData(logsData, stream));
     }
 
     private static ProtoLogs.LogRecord ConvertToOtlpLogRecord(SdkLogs.LogRecord sdkLogRecord)

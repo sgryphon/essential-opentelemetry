@@ -64,18 +64,42 @@ internal abstract class OtlpFileExporter<T> : BaseExporter<T>
     /// Serializes an OTLP message into a buffer and writes it to the configured output.
     /// </summary>
     /// <param name="serializeAction">Action that serializes the OTLP message to a stream.</param>
-    protected void WriteSerialized(Action<Stream> serializeAction)
+    /// <returns><see cref="ExportResult.Success"/> if written; <see cref="ExportResult.Failure"/> on I/O error.</returns>
+    protected ExportResult WriteSerialized(Action<Stream> serializeAction)
     {
         using var buffer = new MemoryStream();
         serializeAction(buffer);
-        this.output.Write(buffer.GetBuffer(), 0, (int)buffer.Length);
+        try
+        {
+            this.output.Write(buffer.GetBuffer(), 0, (int)buffer.Length);
+            return ExportResult.Success;
+        }
+        catch (IOException)
+        {
+            return ExportResult.Failure;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return ExportResult.Failure;
+        }
     }
 
     /// <inheritdoc/>
     protected override bool OnForceFlush(int timeoutMilliseconds)
     {
-        this.output.Flush();
-        return true;
+        try
+        {
+            this.output.Flush();
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <inheritdoc/>

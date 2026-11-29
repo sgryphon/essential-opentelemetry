@@ -65,9 +65,9 @@ internal sealed class OtlpFileActivityExporter : OtlpFileExporter<Activity>
 
         tracesData.ResourceSpans.Add(resourceSpans);
 
-        WriteSerialized(stream => OtlpJsonSerializer.SerializeTracesData(tracesData, stream));
-
-        return ExportResult.Success;
+        return WriteSerialized(stream =>
+            OtlpJsonSerializer.SerializeTracesData(tracesData, stream)
+        );
     }
 
     private static ProtoTrace.Span ConvertToOtlpSpan(Activity activity)
