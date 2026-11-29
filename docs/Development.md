@@ -8,6 +8,22 @@ This repository uses a git submodule for OpenTelemetry proto files. After clonin
 git submodule update --init --recursive
 ```
 
+## Dev Container
+
+A VS Code Dev Container configuration is provided in `.devcontainer/devcontainer.json`. Open the repository in VS Code and run **Dev Containers: Reopen in Container** (requires the Dev Containers extension and Podman or Docker).
+
+The container includes:
+
+- .NET 10 SDK plus .NET 8, 9, and 6.0.36 runtimes (for multi-target tests and `Net60Console`)
+- PowerShell (`pwsh`) as the default shell, Node/Prettier, and GitHub CLI (`gh`)
+- VS Code extensions for C#, CSharpier, EditorConfig, Prettier, and PowerShell
+- Automatic `dotnet tool restore` and solution restore on creation
+
+Notes:
+
+- `runArgs` includes `--userns=keep-id:uid=1000,gid=1000` for rootless Podman on Linux; Docker users may need to remove that flag.
+- `.devcontainer/local/` is gitignored if you want a local variant (e.g. with extra bind mounts) alongside the shared config.
+
 ## Development tools
 
 Several .NET tools are used; restore them for use during development.
@@ -43,6 +59,18 @@ dotnet reportgenerator -reports:"./coverage/**/coverage.cobertura.xml" -targetdi
 ```
 
 Then open `./coverage-report/index.html` in a browser to view the results.
+
+## Public API Validation
+
+`Essential.OpenTelemetry.Exporter.OtlpFile` uses [Microsoft.CodeAnalysis.PublicApiAnalyzers](https://github.com/dotnet/roslyn/blob/main/src/RoslynAnalyzers/PublicApiAnalyzers/PublicApiAnalyzers.Help.md) to track its public API in `.publicApi/PublicAPI.Shipped.txt` and `.publicApi/PublicAPI.Unshipped.txt`. Mismatches (`RS0016`/`RS0017`) warn in `Debug` and fail the build in `Release` and CI (`CI=true`).
+
+To validate locally:
+
+```powershell
+dotnet build src/Essential.OpenTelemetry.Exporter.OtlpFile --configuration Release
+```
+
+Update `.publicApi/PublicAPI.Unshipped.txt` when changing public APIs, and merge it into `PublicAPI.Shipped.txt` for stable releases.
 
 ## Versioning
 

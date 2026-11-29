@@ -1,0 +1,18 @@
+#nullable enable
+Essential.OpenTelemetry.OtlpFileLoggingExtensions
+Essential.OpenTelemetry.OtlpFileMetricsExtensions
+Essential.OpenTelemetry.OtlpFileOptions
+Essential.OpenTelemetry.OtlpFileOptions.OtlpFileOptions() -> void
+Essential.OpenTelemetry.OtlpFileTracingExtensions
+static Essential.OpenTelemetry.OtlpFileLoggingExtensions.AddOtlpFileExporter(this OpenTelemetry.Logs.LoggerProviderBuilder! loggerProviderBuilder) -> OpenTelemetry.Logs.LoggerProviderBuilder!
+static Essential.OpenTelemetry.OtlpFileLoggingExtensions.AddOtlpFileExporter(this OpenTelemetry.Logs.LoggerProviderBuilder! loggerProviderBuilder, System.Action<Essential.OpenTelemetry.OtlpFileOptions!>! configure) -> OpenTelemetry.Logs.LoggerProviderBuilder!
+static Essential.OpenTelemetry.OtlpFileLoggingExtensions.AddOtlpFileExporter(this OpenTelemetry.Logs.LoggerProviderBuilder! loggerProviderBuilder, string? name, System.Action<Essential.OpenTelemetry.OtlpFileOptions!>? configure) -> OpenTelemetry.Logs.LoggerProviderBuilder!
+static Essential.OpenTelemetry.OtlpFileLoggingExtensions.AddOtlpFileExporter(this OpenTelemetry.Logs.OpenTelemetryLoggerOptions! loggerOptions, System.Action<Essential.OpenTelemetry.OtlpFileOptions!>? configure) -> OpenTelemetry.Logs.OpenTelemetryLoggerOptions!
+static Essential.OpenTelemetry.OtlpFileMetricsExtensions.AddOtlpFileExporter(this OpenTelemetry.Metrics.MeterProviderBuilder! builder) -> OpenTelemetry.Metrics.MeterProviderBuilder!
+static Essential.OpenTelemetry.OtlpFileMetricsExtensions.AddOtlpFileExporter(this OpenTelemetry.Metrics.MeterProviderBuilder! builder, System.Action<Essential.OpenTelemetry.OtlpFileOptions!>! configure) -> OpenTelemetry.Metrics.MeterProviderBuilder!
+static Essential.OpenTelemetry.OtlpFileMetricsExtensions.AddOtlpFileExporter(this OpenTelemetry.Metrics.MeterProviderBuilder! builder, System.Action<Essential.OpenTelemetry.OtlpFileOptions!>! configure, int exportIntervalMilliseconds) -> OpenTelemetry.Metrics.MeterProviderBuilder!
+static Essential.OpenTelemetry.OtlpFileMetricsExtensions.AddOtlpFileExporter(this OpenTelemetry.Metrics.MeterProviderBuilder! builder, string? name, System.Action<Essential.OpenTelemetry.OtlpFileOptions!>? configure) -> OpenTelemetry.Metrics.MeterProviderBuilder!
+static Essential.OpenTelemetry.OtlpFileMetricsExtensions.AddOtlpFileExporter(this OpenTelemetry.Metrics.MeterProviderBuilder! builder, string? name, System.Action<Essential.OpenTelemetry.OtlpFileOptions!>? configureExporter, System.Action<OpenTelemetry.Metrics.PeriodicExportingMetricReaderOptions!>? configurePeriodicReader) -> OpenTelemetry.Metrics.MeterProviderBuilder!
+static Essential.OpenTelemetry.OtlpFileTracingExtensions.AddOtlpFileExporter(this OpenTelemetry.Trace.TracerProviderBuilder! tracerProviderBuilder) -> OpenTelemetry.Trace.TracerProviderBuilder!
+static Essential.OpenTelemetry.OtlpFileTracingExtensions.AddOtlpFileExporter(this OpenTelemetry.Trace.TracerProviderBuilder! tracerProviderBuilder, System.Action<Essential.OpenTelemetry.OtlpFileOptions!>! configure) -> OpenTelemetry.Trace.TracerProviderBuilder!
+static Essential.OpenTelemetry.OtlpFileTracingExtensions.AddOtlpFileExporter(this OpenTelemetry.Trace.TracerProviderBuilder! tracerProviderBuilder, string? name, System.Action<Essential.OpenTelemetry.OtlpFileOptions!>? configure) -> OpenTelemetry.Trace.TracerProviderBuilder!
