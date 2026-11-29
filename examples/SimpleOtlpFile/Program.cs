@@ -25,7 +25,9 @@ const string FrameworkVersion = "Unknown";
 var activitySource = new ActivitySource(ServiceName);
 var meter = new Meter(ServiceName);
 
-var builder = Host.CreateApplicationBuilder(args);
+var builder = Host.CreateApplicationBuilder(
+    new HostApplicationBuilderSettings { Args = args, ContentRootPath = AppContext.BaseDirectory }
+);
 builder.Logging.ClearProviders();
 
 // Bind named OtlpFileOptions sections from appsettings.json

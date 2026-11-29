@@ -108,8 +108,14 @@ internal sealed class SharedFileWriter
             }
 
             this.disposed = true;
-            this.stream.Flush();
-            this.stream.Dispose();
+            try
+            {
+                this.stream.Flush();
+            }
+            finally
+            {
+                this.stream.Dispose();
+            }
         }
     }
 }

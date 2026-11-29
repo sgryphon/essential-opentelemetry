@@ -50,7 +50,7 @@ using var meterProvider = host.Services.GetRequiredService<MeterProvider>();
 // Create a simple counter metric
 var requestCounter = meter.CreateCounter<int>("requests", "count", "Number of requests");
 
-Console.WriteLine($"Running on {FrameworkVersion}");
+Console.Error.WriteLine($"Running on {FrameworkVersion}");
 
 // Create a simple activity (span)
 using (var activity = activitySource.StartActivity("SampleOperation"))

@@ -66,7 +66,6 @@ internal static class SharedFileWriterRegistry
         }
 
         var key = new WriterKey(writer.FileSystem, writer.FullPath);
-        var shouldDispose = false;
 
         lock (RegistryLock)
         {
@@ -76,14 +75,9 @@ internal static class SharedFileWriterRegistry
                 if (existing.RefCount <= 0)
                 {
                     Writers.Remove(key);
-                    shouldDispose = true;
+                    writer.DisposeStream();
                 }
             }
-        }
-
-        if (shouldDispose)
-        {
-            writer.DisposeStream();
         }
     }
 
