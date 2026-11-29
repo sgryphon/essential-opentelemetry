@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.IO.Abstractions;
-using Essential.System;
 
 namespace Essential.OpenTelemetry.Exporter;
 
@@ -15,7 +14,7 @@ internal sealed class SharedFileWriter
     private readonly object syncRoot = new();
     private readonly long? maxBytes;
     private readonly bool localTime;
-    private readonly ISystemClock clock;
+    private readonly TimeProvider timeProvider;
     private Stream stream;
     private long currentBytes;
     private bool disposed;
@@ -28,19 +27,19 @@ internal sealed class SharedFileWriter
     /// <param name="append">Whether to append to an existing file or truncate it.</param>
     /// <param name="createDirectory">Whether to create the parent directory if missing.</param>
     /// <param name="rotation">Optional rotation settings.</param>
-    /// <param name="clock">Clock abstraction for rotation timestamps.</param>
+    /// <param name="timeProvider">Time provider for rotation timestamps.</param>
     public SharedFileWriter(
         IFileSystem fileSystem,
         string fullPath,
         bool append,
         bool createDirectory,
         OtlpFileRotationOptions? rotation,
-        ISystemClock clock
+        TimeProvider timeProvider
     )
     {
         this.FileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
         this.FullPath = fullPath ?? throw new ArgumentNullException(nameof(fullPath));
-        this.clock = clock ?? throw new ArgumentNullException(nameof(clock));
+        this.timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
 
         if (rotation != null && rotation.Enabled)
         {
@@ -170,7 +169,9 @@ internal sealed class SharedFileWriter
 
     private string GetRotatedFilePath()
     {
-        var timestamp = this.localTime ? this.clock.Now : this.clock.UtcNow;
+        var timestamp = this.localTime
+            ? this.timeProvider.GetLocalNow()
+            : this.timeProvider.GetUtcNow();
         var formattedTimestamp = timestamp.ToString(TimestampFormat, CultureInfo.InvariantCulture);
 
         var directory = this.FileSystem.Path.GetDirectoryName(this.FullPath);

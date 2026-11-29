@@ -20,7 +20,7 @@ public class OtlpFileRotationTests
         // Arrange
         var mockFileSystem = new MockFileSystem();
         mockFileSystem.AddDirectory("/logs");
-        var clock = new MockSystemClock(
+        var timeProvider = new MockTimeProvider(
             new DateTimeOffset(2026, 11, 29, 5, 2, 14, 173, TimeSpan.Zero)
         );
 
@@ -33,7 +33,7 @@ public class OtlpFileRotationTests
                         configure.Path = "/logs/app.jsonl";
                         configure.Rotation = null;
                         configure.FileSystem = mockFileSystem;
-                        configure.Clock = clock;
+                        configure.TimeProvider = timeProvider;
                     });
                 })
             )
@@ -65,7 +65,7 @@ public class OtlpFileRotationTests
                 ["/logs/app.jsonl"] = new MockFileData("{\"existing\":true}\n"),
             }
         );
-        var clock = new MockSystemClock(
+        var timeProvider = new MockTimeProvider(
             new DateTimeOffset(2026, 11, 29, 5, 2, 14, 173, TimeSpan.Zero)
         );
 
@@ -83,7 +83,7 @@ public class OtlpFileRotationTests
                             MaxBytesOverride = 50,
                         };
                         configure.FileSystem = mockFileSystem;
-                        configure.Clock = clock;
+                        configure.TimeProvider = timeProvider;
                     });
                 })
             )
@@ -110,9 +110,9 @@ public class OtlpFileRotationTests
         // Arrange
         var mockFileSystem = new MockFileSystem();
         mockFileSystem.AddDirectory("/logs");
-        var clock = new MockSystemClock(
+        var timeProvider = new MockTimeProvider(
             new DateTimeOffset(2026, 11, 29, 5, 2, 14, 173, TimeSpan.Zero),
-            new DateTimeOffset(2026, 11, 29, 15, 2, 14, 173, TimeSpan.FromHours(10))
+            TimeZoneInfo.CreateCustomTimeZone("UTC+10", TimeSpan.FromHours(10), "UTC+10", "UTC+10")
         );
 
         using (
@@ -128,7 +128,7 @@ public class OtlpFileRotationTests
                             MaxBytesOverride = 50,
                         };
                         configure.FileSystem = mockFileSystem;
-                        configure.Clock = clock;
+                        configure.TimeProvider = timeProvider;
                     });
                 })
             )
@@ -163,9 +163,14 @@ public class OtlpFileRotationTests
         // Arrange
         var mockFileSystem = new MockFileSystem();
         mockFileSystem.AddDirectory("/logs");
-        var clock = new MockSystemClock(
+        var timeProvider = new MockTimeProvider(
             utcNow: new DateTimeOffset(2026, 11, 29, 5, 2, 14, 173, TimeSpan.Zero),
-            localNow: new DateTimeOffset(2026, 11, 29, 15, 2, 14, 173, TimeSpan.FromHours(10))
+            localTimeZone: TimeZoneInfo.CreateCustomTimeZone(
+                "UTC+10",
+                TimeSpan.FromHours(10),
+                "UTC+10",
+                "UTC+10"
+            )
         );
 
         using (
@@ -181,7 +186,7 @@ public class OtlpFileRotationTests
                             MaxBytesOverride = 50,
                         };
                         configure.FileSystem = mockFileSystem;
-                        configure.Clock = clock;
+                        configure.TimeProvider = timeProvider;
                     });
                 })
             )
@@ -207,7 +212,7 @@ public class OtlpFileRotationTests
         // Arrange
         var mockFileSystem = new MockFileSystem();
         mockFileSystem.AddDirectory("/logs");
-        var clock = new MockSystemClock(
+        var timeProvider = new MockTimeProvider(
             new DateTimeOffset(2026, 11, 29, 5, 2, 14, 173, TimeSpan.Zero)
         );
 
@@ -220,7 +225,7 @@ public class OtlpFileRotationTests
                         configure.Path = "/logs/telemetry";
                         configure.Rotation = new OtlpFileRotationOptions { MaxBytesOverride = 50 };
                         configure.FileSystem = mockFileSystem;
-                        configure.Clock = clock;
+                        configure.TimeProvider = timeProvider;
                     });
                 })
             )
@@ -246,7 +251,7 @@ public class OtlpFileRotationTests
         // Arrange
         var mockFileSystem = new MockFileSystem();
         mockFileSystem.AddDirectory("/logs");
-        var clock = new MockSystemClock(
+        var timeProvider = new MockTimeProvider(
             new DateTimeOffset(2026, 11, 29, 5, 2, 14, 173, TimeSpan.Zero)
         );
 
@@ -259,7 +264,7 @@ public class OtlpFileRotationTests
                         configure.Path = "/logs/data.jsonl";
                         configure.Rotation = new OtlpFileRotationOptions { MaxBytesOverride = 50 };
                         configure.FileSystem = mockFileSystem;
-                        configure.Clock = clock;
+                        configure.TimeProvider = timeProvider;
                     });
                 })
             )
@@ -324,7 +329,7 @@ public class OtlpFileRotationTests
         // Arrange
         var mockFileSystem = new MockFileSystem();
         mockFileSystem.AddDirectory("/shared");
-        var clock = new MockSystemClock(
+        var timeProvider = new MockTimeProvider(
             new DateTimeOffset(2026, 11, 29, 5, 2, 14, 173, TimeSpan.Zero)
         );
         var activitySourceName = "OtlpFileRotationTests.Shared." + Guid.NewGuid().ToString("N");
@@ -336,7 +341,7 @@ public class OtlpFileRotationTests
             o.Path = "/shared/telemetry.jsonl";
             o.Rotation = new OtlpFileRotationOptions { MaxBytesOverride = 50 };
             o.FileSystem = mockFileSystem;
-            o.Clock = clock;
+            o.TimeProvider = timeProvider;
         });
 
         services.AddLogging(logging => logging.ClearProviders());
@@ -356,7 +361,7 @@ public class OtlpFileRotationTests
 #pragma warning disable CA1848
                 logger.LogInformation("Shared log before span end");
 #pragma warning restore CA1848
-                clock.UtcNow = clock.UtcNow.AddSeconds(1);
+                timeProvider.UtcNow = timeProvider.UtcNow.AddSeconds(1);
             }
         }
 

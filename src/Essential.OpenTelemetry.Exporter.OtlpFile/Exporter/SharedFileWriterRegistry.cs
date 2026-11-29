@@ -48,7 +48,7 @@ internal static class SharedFileWriterRegistry
                 options.Append,
                 options.CreateDirectory,
                 options.Rotation,
-                options.Clock
+                options.TimeProvider
             )
             {
                 RefCount = 1,

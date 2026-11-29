@@ -49,9 +49,9 @@ public class OtlpFileOptions
     internal IFileSystem FileSystem { get; set; } = sharedFileSystem;
 
     /// <summary>
-    /// Gets or sets the clock abstraction used for rotation timestamps.
+    /// Gets or sets the time provider used for rotation timestamps.
     /// </summary>
-    internal ISystemClock Clock { get; set; } = SystemClock.Instance;
+    internal TimeProvider TimeProvider { get; set; } = TimeProvider.System;
 
     /// <summary>
     /// Creates a shallow copy of the options so per-exporter configuration callbacks
@@ -67,7 +67,7 @@ public class OtlpFileOptions
             Rotation = this.Rotation?.Clone(),
             Console = this.Console,
             FileSystem = this.FileSystem,
-            Clock = this.Clock,
+            TimeProvider = this.TimeProvider,
         };
     }
 }
