@@ -61,8 +61,14 @@ internal sealed class SharedFileWriter
             }
         }
 
-        this.stream = OpenStream(fileSystem, fullPath, append);
-        this.currentBytes = 0;
+        var openAppend = append || this.maxBytes.HasValue;
+        this.stream = OpenStream(fileSystem, fullPath, openAppend);
+        this.currentBytes = this.stream.Length;
+
+        if (this.maxBytes.HasValue)
+        {
+            CleanupBackups(GetNow());
+        }
     }
 
     /// <summary>
@@ -180,7 +186,7 @@ internal sealed class SharedFileWriter
             }
         }
 
-        var now = this.localTime ? this.timeProvider.GetLocalNow() : this.timeProvider.GetUtcNow();
+        var now = GetNow();
         var rotatedPath = GetRotatedFilePath(now);
         this.FileSystem.File.Move(this.FullPath, rotatedPath);
         this.currentBytes = 0;
@@ -364,6 +370,9 @@ internal sealed class SharedFileWriter
             out timestamp
         );
     }
+
+    private DateTimeOffset GetNow() =>
+        this.localTime ? this.timeProvider.GetLocalNow() : this.timeProvider.GetUtcNow();
 
     private string BuildPath(string? directory, string fileName)
     {
