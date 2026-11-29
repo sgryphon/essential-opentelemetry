@@ -20,6 +20,12 @@
     }
   },
 
+  // Sibling repositories needed inside the container
+  "mounts": [
+    "source=${localWorkspaceFolder}/../essential-logging,target=/workspaces/essential-logging,type=bind,consistency=cached",
+    "source=${localWorkspaceFolder}/../opentelemetry-dotnet-contrib,target=/workspaces/opentelemetry-dotnet-contrib,type=bind,consistency=cached"
+  ],
+
   "postCreateCommand": "sudo setcap cap_net_raw+p /usr/bin/ping && sudo chsh vscode -s \"$(which pwsh)\" && npm install -g @opencode/cli && npm install -g prettier",
 
   // Configure tool-specific properties.
