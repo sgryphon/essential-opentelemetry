@@ -12,7 +12,7 @@ namespace Essential.OpenTelemetry.Exporter;
 /// Default format is:
 /// "[EndTimestamp] 'METRIC' [MetricName] [Duration] [unit=Unit] [[Tag=value],..] [value=X|sum=A|count=X min=Y max=Z sum=A]".
 /// </remarks>
-public class ColoredConsoleMetricExporter : ColoredConsoleExporter<Metric>
+internal sealed class ColoredConsoleMetricExporter : ColoredConsoleExporter<Metric>
 {
     private const ConsoleColor MetricForeground = ConsoleColor.DarkBlue;
     private const ConsoleColor MetricBackground = ConsoleColor.Black;
