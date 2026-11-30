@@ -1,14 +1,14 @@
-# Essential OpenTelemetry OTLP File Exporter
+# Essential .NET OpenTelemetry OTLP File Exporter
 
-OTLP File exporter for OpenTelemetry .NET that outputs OpenTelemetry signals to stdout (console) in JSONL format compatible with the [OpenTelemetry Protocol File Exporter specification](https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/protocol/file-exporter.md) and the OpenTelemetry Collector JSON File Receiver.
+OTLP File exporter for OpenTelemetry .NET that outputs OpenTelemetry signals to files or stdout (console) in JSONL format compatible with the [OpenTelemetry Protocol File Exporter specification](https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/protocol/file-exporter.md) and the OpenTelemetry Collector JSON File Receiver.
 
 This exporter is part of the [Essential .NET OpenTelemetry](https://github.com/sgryphon/essential-opentelemetry) project, which provides guidance, additional exporters, and extensions for .NET OpenTelemetry implementations.
 
-NOTE: This alpha version only supports console output. Future versions will include configuration for specific output files, along with rotation options based on the Collector format.
-
 ## Features
 
-- Outputs logs, spans, and traces in OTLP protobuf JSON format (one JSON object per line)
+- Outputs logs, traces, and metrics in OTLP protobuf JSON format (one JSON object per line)
+- Writes to stdout by default (ideal for container/pod log scraping), or to configured file paths (per signal or shared)
+- Size-based file rotation with `MaxMegabytes`, `MaxBackups`, `MaxDays`, and `LocalTime`
 - Compatible with OpenTelemetry Collector file exporter/receiver
 - Supports structured logging with semantic attributes
 
@@ -21,62 +21,99 @@ dotnet add package OpenTelemetry.Extensions.Hosting
 dotnet add package Essential.OpenTelemetry.Exporter.OtlpFile
 ```
 
-## Usage
+## Getting started
 
-The exporter can be configured as a standard OpenTelemetry exporter for a host based application.
-
-- Add the required packages
-- Reference the required namespaces
-- Clear the default logging providers (so there is no other console output)
-- Add the OtlpFileExporter
+For a standard .NET host application, add the following using statements:
 
 ```csharp
-using System;
 using Essential.OpenTelemetry;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using OpenTelemetry.Metrics;
-using OpenTelemetry.Trace;
-
-var builder = WebApplication.CreateBuilder(args);
-
-// Clear default logging
-builder.Logging.ClearProviders();
-
-// Add OpenTelemetry with OTLP File exporter
-builder
-    .Services.AddOpenTelemetry()
-    .WithLogging(logging =>
-    {
-        logging.AddOtlpFileExporter();
-    })
-    .WithTracing(tracing =>
-    {
-        tracing.AddAspNetCoreInstrumentation().AddOtlpFileExporter();
-    })
-    .WithMetrics(metrics =>
-    {
-        metrics
-            .AddAspNetCoreInstrumentation()
-            .AddView(instrument =>
-                instrument.Name.StartsWith("http.server.request", StringComparison.Ordinal)
-                    ? null
-                    : MetricStreamConfiguration.Drop
-            )
-            .AddOtlpFileExporter(options => { }, exportIntervalMilliseconds: 60_000);
-    });
-
-var app = builder.Build();
-
-app.MapGet("/", () => "Hello World!");
-
-app.Run();
 ```
 
-### Output Format
+Then clear the default loggers and configure OpenTelemetry with the OTLP file exporter:
 
-The exporter outputs one JSON object per line in OTLP protobuf JSON format. The example is here is formatted for readability, but is output as a single line (JSONL) by the exporter.
+```csharp
+builder.Logging.ClearProviders();
+builder.Services.AddOpenTelemetry()
+    .WithLogging(logging =>
+    {
+        logging.AddOtlpFileExporter(options =>
+        {
+            options.Path = "output/logs.jsonl";
+            options.CreateDirectory = true;
+        });
+    });
+```
+
+To write to stdout instead, for example in containerized environments (Docker, Kubernetes, or PaaS) where a log collector scrapes container stdout, omit `Path` and call `AddOtlpFileExporter()` with no options. Note that while the OpenTelemetry specification recommends writing different signals (logs, traces, and metrics) to separate files, writing to stdout naturally mixes all signals on the same stream.
+
+## Writing to files with `appsettings.json`
+
+Configure named `OtlpFileOptions` sections (matching the OpenTelemetry Collector `fileexporter` pattern) to write each signal to its own file, as recommended by the OpenTelemetry specification:
+
+```json
+{
+  "OtlpFile": {
+    "Logs": {
+      "Path": "output/logs.jsonl",
+      "CreateDirectory": true,
+      "Rotation": {
+        "MaxMegabytes": 10,
+        "MaxDays": 7,
+        "MaxBackups": 5,
+        "LocalTime": false
+      }
+    },
+    "Traces": {
+      "Path": "output/traces.jsonl",
+      "CreateDirectory": true
+    },
+    "Metrics": {
+      "Path": "output/metrics.jsonl",
+      "CreateDirectory": true
+    }
+  }
+}
+```
+
+```csharp
+builder.Services.Configure<OtlpFileOptions>("logs", builder.Configuration.GetSection("OtlpFile:Logs"));
+builder.Services.Configure<OtlpFileOptions>("traces", builder.Configuration.GetSection("OtlpFile:Traces"));
+builder.Services.Configure<OtlpFileOptions>("metrics", builder.Configuration.GetSection("OtlpFile:Metrics"));
+
+builder
+    .Services.AddOpenTelemetry()
+    .WithLogging(logging => logging.AddOtlpFileExporter("logs"))
+    .WithTracing(tracing => tracing.AddOtlpFileExporter("traces"))
+    .WithMetrics(metrics => metrics.AddOtlpFileExporter("metrics"));
+```
+
+Available `OtlpFileOptions` properties:
+
+- `Path`: File path to write to. When `null` or empty, writes to stdout. Relative paths resolve against the current working directory (matching the OpenTelemetry Collector).
+- `Append`: `true` to append to an existing file, `false` (default) to truncate on open. Cannot be combined with active `Rotation` (rotation always preserves the existing active file across restarts).
+- `CreateDirectory`: `true` to create the parent directory if it does not exist, `false` (default).
+- `Rotation`: Optional `OtlpFileRotationOptions` (when `null`, rotation is disabled). Note that an empty `"Rotation": {}` section in `IConfiguration` binds to `null` and leaves rotation disabled; specify at least one property such as `"Rotation": { "Enabled": true }`:
+  - `Enabled`: `true` (default) to enable rotation, `false` to disable without removing settings.
+  - `MaxMegabytes`: Maximum size in megabytes before rotating (fractional values such as `0.001` are supported). Defaults to `100`.
+  - `MaxDays`: Maximum number of days to retain rotated backups (fractional values are supported; `null` or `0` = unlimited). Defaults to `null`.
+  - `MaxBackups`: Maximum number of rotated backups to retain (`0` = unlimited). Defaults to `100`.
+  - `LocalTime`: `true` to format rotated timestamps in local time, `false` (default) for UTC.
+
+When rotation is enabled:
+
+- The active file at `Path` is kept (opened in append mode) across process restarts rather than truncated, and existing backups exceeding `MaxDays` or `MaxBackups` are pruned on startup.
+- When a write would cause the active file to exceed `MaxMegabytes`, it is renamed with a timestamp and `-size` suffix before the extension (for example, `logs-2026-11-29T05-02-14.173-size.jsonl`), a fresh active file is opened at `Path`, and older backups exceeding `MaxDays` or `MaxBackups` are removed.
+- A single record larger than `MaxMegabytes` is written to its own file (which then exceeds the configured limit) rather than being dropped.
+
+When multiple exporters in the same process write to the same `Path`, they share a single writer whose rotation settings come from the first exporter initialized for that path. Use matching `Rotation` settings for all exporters sharing a path (for example, via a shared `Configure<OtlpFileOptions>` registration). Only one process should write to a given `Path`; concurrent writes from multiple processes to the same file are not synchronized.
+
+See [SimpleOtlpFile](https://github.com/sgryphon/essential-opentelemetry/tree/main/examples/SimpleOtlpFile) for a complete working example.
+
+## Output format
+
+The exporter outputs one JSON object per line (JSONL) in OTLP protobuf JSON format. The example below is formatted for readability:
 
 ```json
 {
@@ -103,14 +140,6 @@ The exporter outputs one JSON object per line in OTLP protobuf JSON format. The 
     }
   ]
 }
-```
-
-### Using with OpenTelemetry Collector
-
-You can pipe the output to a file and use it with the OTLP JSON File Receiver:
-
-```bash
-dotnet run > logs.jsonl
 ```
 
 ## License

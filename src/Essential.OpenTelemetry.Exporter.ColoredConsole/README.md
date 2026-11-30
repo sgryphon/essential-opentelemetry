@@ -82,7 +82,7 @@ builder.Services.AddOpenTelemetry()
     });
 ```
 
-See the full project for a working example.
+See [WebConsole](https://github.com/sgryphon/essential-opentelemetry/tree/main/examples/WebConsole) for a working example.
 
 ## License
 

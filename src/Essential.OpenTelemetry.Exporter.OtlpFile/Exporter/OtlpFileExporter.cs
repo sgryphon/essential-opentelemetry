@@ -32,6 +32,9 @@ internal abstract class OtlpFileExporter<T> : BaseExporter<T>
 
     private const long NanosecondsPerTick = 1_000_000 / TimeSpan.TicksPerMillisecond;
 
+    private readonly IOtlpOutput output;
+    private bool disposed;
+
     /// <summary>
     /// Gets the configuration options for the exporter.
     /// </summary>
@@ -44,6 +47,75 @@ internal abstract class OtlpFileExporter<T> : BaseExporter<T>
     protected OtlpFileExporter(OtlpFileOptions options)
     {
         this.Options = options ?? new OtlpFileOptions();
+        this.output = CreateOutput(this.Options);
+    }
+
+    private static IOtlpOutput CreateOutput(OtlpFileOptions options)
+    {
+        if (!string.IsNullOrEmpty(options.Path))
+        {
+            return new FileOtlpOutput(options);
+        }
+
+        return new ConsoleOtlpOutput(options.Console);
+    }
+
+    /// <summary>
+    /// Serializes an OTLP message into a buffer and writes it to the configured output.
+    /// </summary>
+    /// <param name="serializeAction">Action that serializes the OTLP message to a stream.</param>
+    /// <returns><see cref="ExportResult.Success"/> if written; <see cref="ExportResult.Failure"/> on I/O error.</returns>
+    protected ExportResult WriteSerialized(Action<Stream> serializeAction)
+    {
+        using var buffer = new MemoryStream();
+        serializeAction(buffer);
+        try
+        {
+            this.output.Write(buffer.GetBuffer(), 0, (int)buffer.Length);
+            return ExportResult.Success;
+        }
+        catch (IOException)
+        {
+            return ExportResult.Failure;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return ExportResult.Failure;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override bool OnForceFlush(int timeoutMilliseconds)
+    {
+        try
+        {
+            this.output.Flush();
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        if (!this.disposed)
+        {
+            if (disposing)
+            {
+                this.output.Dispose();
+            }
+
+            this.disposed = true;
+        }
+
+        base.Dispose(disposing);
     }
 
     /// <summary>

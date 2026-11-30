@@ -4,18 +4,35 @@
 
 Guidance, additional exporters, and other extensions for [OpenTelemetry .NET](https://github.com/open-telemetry/opentelemetry-dotnet).
 
-Currently this consists of a [ColoredConsoleExporter](src/Essential.OpenTelemetry.Exporter.ColoredConsole/README.md) that allows you to use OpenTelemetry from day one when building your project.
+This project provides exporters that make it easy to adopt OpenTelemetry from day one:
 
-This exporter comfortably replaces the default console logging, and allows you to access the benefits of OpenTelemetry instrumentation libraries and standardised distributed tracing.
+- **[Colored Console Exporter](src/Essential.OpenTelemetry.Exporter.ColoredConsole/README.md)** comfortably replaces the default console logging with color-coded logs, traces, and metrics for local development.
+- **[OTLP File Exporter](src/Essential.OpenTelemetry.Exporter.OtlpFile/README.md)** outputs logs, traces, and metrics in OTLP protobuf JSONL format to rotating files or stdout, ideal for container log scraping and OpenTelemetry Collector integration.
 
-OpenTelemetry is widely supported by many diagnostics and application performance management providers — this project brings that to your development console.
+OpenTelemetry is widely supported by many diagnostics and application performance management providers — this project brings that to your development console and file outputs.
 
 [![Build](https://github.com/sgryphon/essential-opentelemetry/actions/workflows/build-pipeline.yml/badge.svg)](https://github.com/sgryphon/essential-opentelemetry/actions/workflows/build-pipeline.yml)
 [![codecov](https://codecov.io/gh/sgryphon/essential-opentelemetry/branch/main/graph/badge.svg)](https://codecov.io/gh/sgryphon/essential-opentelemetry)
 
-## Getting started with the Colored Console exporter
+## Packages
 
-1. Install the [ColoredConsole NuGet package](https://www.nuget.org/packages/Essential.OpenTelemetry.Exporter.ColoredConsole) via `dotnet` or another package manager:
+| Package                                                                                                          | NuGet                                                                                                                                                                          | Description                                                  |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| [Essential.OpenTelemetry.Exporter.ColoredConsole](src/Essential.OpenTelemetry.Exporter.ColoredConsole/README.md) | [![NuGet](https://img.shields.io/nuget/v/Essential.OpenTelemetry.Exporter.ColoredConsole.svg)](https://www.nuget.org/packages/Essential.OpenTelemetry.Exporter.ColoredConsole) | Color-coded console exporter for logs, traces, and metrics   |
+| [Essential.OpenTelemetry.Exporter.OtlpFile](src/Essential.OpenTelemetry.Exporter.OtlpFile/README.md)             | [![NuGet](https://img.shields.io/nuget/v/Essential.OpenTelemetry.Exporter.OtlpFile.svg)](https://www.nuget.org/packages/Essential.OpenTelemetry.Exporter.OtlpFile)             | OTLP JSONL file and stdout exporter with size-based rotation |
+
+Install via `dotnet` or another package manager:
+
+```powershell
+dotnet add package Essential.OpenTelemetry.Exporter.ColoredConsole
+dotnet add package Essential.OpenTelemetry.Exporter.OtlpFile
+```
+
+## Getting started
+
+### Colored Console exporter
+
+1. Install the [ColoredConsole NuGet package](https://www.nuget.org/packages/Essential.OpenTelemetry.Exporter.ColoredConsole):
 
 ```powershell
 dotnet add package Essential.OpenTelemetry.Exporter.ColoredConsole
@@ -42,6 +59,33 @@ builder.Services.AddOpenTelemetry()
 
 Existing logging will then output using OpenTelemetry, and you can continue development knowing that your application has access to the entire [OpenTelemetry ecosystem](https://opentelemetry.io/ecosystem/vendors/).
 
+See the [Colored Console Exporter README](src/Essential.OpenTelemetry.Exporter.ColoredConsole/README.md) for ASP.NET Core tracing and metrics setup.
+
+### OTLP File exporter
+
+1. Install the [OtlpFile NuGet package](https://www.nuget.org/packages/Essential.OpenTelemetry.Exporter.OtlpFile):
+
+```powershell
+dotnet add package Essential.OpenTelemetry.Exporter.OtlpFile
+```
+
+2. Configure OpenTelemetry with the OTLP file exporter (omit `Path` to write to stdout instead, for example for container log scraping):
+
+```csharp
+builder.Logging.ClearProviders();
+builder.Services.AddOpenTelemetry()
+    .WithLogging(logging =>
+    {
+        logging.AddOtlpFileExporter(options =>
+        {
+            options.Path = "output/logs.jsonl";
+            options.CreateDirectory = true;
+        });
+    });
+```
+
+See the [OTLP File Exporter README](src/Essential.OpenTelemetry.Exporter.OtlpFile/README.md) for `appsettings.json` configuration, per-signal files, and size-based rotation options.
+
 ## Documentation
 
 New to OpenTelemetry? Check out our [Getting Started Guide](docs/Getting-Started.md) for a walk through for setting up OpenTelemetry logging.
@@ -51,13 +95,17 @@ New to OpenTelemetry? Check out our [Getting Started Guide](docs/Getting-Started
 - [Event IDs](docs/Event-Ids.md) - How to use events.
 - [Performance Testing](docs/Performance.md) - Performance benchmarks and comparisons.
 
-Or for a simple example application, just clone this repository (with submodules) and run:
+## Examples
+
+See [Examples](examples/README.md) for the full list of sample projects covering both exporters, rotation, and OpenTelemetry Collector integration.
+
+To run a quick console example, clone this repository (with submodules) and run:
 
 ```powershell
 dotnet run --project .\examples\SimpleConsole --framework net10.0
 ```
 
-The example supports earlier frameworks, e.g. if you are still using net8.0.
+The examples support earlier frameworks as well, e.g. if you are still using `net8.0`.
 
 For more details on the project see the [Development instructions](docs/Development.md).
 

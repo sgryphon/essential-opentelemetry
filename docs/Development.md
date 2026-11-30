@@ -72,6 +72,14 @@ dotnet build src/Essential.OpenTelemetry.Exporter.OtlpFile --configuration Relea
 
 Update `.publicApi/PublicAPI.Unshipped.txt` when changing public APIs, and merge it into `PublicAPI.Shipped.txt` for stable releases.
 
+## Design Notes
+
+### File System Abstraction (`OtlpFile`)
+
+`Essential.OpenTelemetry.Exporter.OtlpFile` uses [TestableIO.System.IO.Abstractions](https://github.com/TestableIO/System.IO.Abstractions) (`IFileSystem` / `FileSystem`) for file output testability instead of maintaining a custom `IFileSystem` wrapper.
+
+Usage is intentionally kept minimal and isolated to the internal file writer (`IFileSystem.Path`, `IFileSystem.Directory.CreateDirectory`, and `IFileSystem.FileStream.New`) so the dependency can be swapped out easily if we ever decide to remove the third-party package.
+
 ## Versioning
 
 This project uses [GitVersion](https://gitversion.net/) with **Mainline** mode for semantic versioning automatically calculated from Git history.
