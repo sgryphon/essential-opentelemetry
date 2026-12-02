@@ -14,6 +14,42 @@ public class SharedFileWriterTests
     private const double MaxMegabytesFor100Bytes = 100.0 / (1024.0 * 1024.0);
 
     [Fact]
+    public void RegistryPathCasingTest()
+    {
+        // Arrange
+        var fs = new MockFileSystem();
+        var first = SharedFileWriterRegistry.Acquire(
+            new OtlpFileOptions { FileSystem = fs, Path = "app.jsonl" }
+        );
+        SharedFileWriter? second = null;
+        try
+        {
+            // Act
+            second = SharedFileWriterRegistry.Acquire(
+                new OtlpFileOptions { FileSystem = fs, Path = "APP.JSONL" }
+            );
+
+            // Assert
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Same(first, second);
+            }
+            else
+            {
+                Assert.NotSame(first, second);
+            }
+        }
+        finally
+        {
+            if (second != null)
+            {
+                SharedFileWriterRegistry.Release(second);
+            }
+            SharedFileWriterRegistry.Release(first);
+        }
+    }
+
+    [Fact]
     public void RotateMoveFailureRecoversOnSubsequentOverLimitWriteTest()
     {
         // Arrange
