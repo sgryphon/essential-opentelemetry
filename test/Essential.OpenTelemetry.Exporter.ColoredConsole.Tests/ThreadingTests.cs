@@ -1,7 +1,4 @@
-﻿// Copyright The OpenTelemetry Authors
-// SPDX-License-Identifier: Apache-2.0
-
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using Essential.System;
 using Microsoft.Extensions.Logging;
 using Xunit;
