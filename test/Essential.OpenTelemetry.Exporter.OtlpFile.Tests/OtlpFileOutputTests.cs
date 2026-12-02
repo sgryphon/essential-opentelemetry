@@ -291,8 +291,10 @@ public class OtlpFileOutputTests
         Assert.True(JsonDocument.Parse(lines[0]).RootElement.TryGetProperty("resourceLogs", out _));
     }
 
-    [Fact]
-    public void AppendTruePreservesExistingContentTest()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LoggingRegistrationsAppendToConfiguredPathTest(bool useLoggerOptions)
     {
         // Arrange
         var mockFileSystem = new MockFileSystem(
@@ -302,22 +304,31 @@ public class OtlpFileOutputTests
             }
         );
 
-        using (
-            var loggerFactory = LoggerFactory.Create(logging =>
-                logging.AddOpenTelemetry(options =>
-                {
-                    options.AddOtlpFileExporter(configure =>
-                    {
-                        configure.Path = "/data/logs.jsonl";
-                        configure.Append = true;
-                        configure.FileSystem = mockFileSystem;
-                    });
-                })
-            )
-        )
+        var services = new ServiceCollection();
+        services.Configure<OtlpFileOptions>(o =>
+        {
+            o.Path = "/data/logs.jsonl";
+            o.FileSystem = mockFileSystem;
+        });
+        if (useLoggerOptions)
+        {
+            services.AddLogging(logging =>
+                logging.AddOpenTelemetry(o =>
+                    o.AddOtlpFileExporter(options => options.Append = true)
+                )
+            );
+        }
+        else
+        {
+            services
+                .AddOpenTelemetry()
+                .WithLogging(b => b.AddOtlpFileExporter(options => options.Append = true));
+        }
+
+        using (var provider = services.BuildServiceProvider())
         {
             // Act
-            var logger = loggerFactory.CreateLogger<OtlpFileOutputTests>();
+            var logger = provider.GetRequiredService<ILogger<OtlpFileOutputTests>>();
 #pragma warning disable CA1848
             logger.LogInformation("Appended line");
 #pragma warning restore CA1848
@@ -328,6 +339,45 @@ public class OtlpFileOutputTests
         Assert.Equal(2, lines.Count);
         Assert.Equal("{\"existing\":true}", lines[0]);
         Assert.True(JsonDocument.Parse(lines[1]).RootElement.TryGetProperty("resourceLogs", out _));
+    }
+
+    [Fact]
+    public void LoggerOptionsUsesDefaultAndNamedPathsWithLocalOverridesTest()
+    {
+        // Arrange
+        var files = new MockFileSystem();
+        files.AddDirectory("/logs");
+        using (
+            var factory = LoggerFactory.Create(logging =>
+            {
+                logging.Services.ConfigureAll<OtlpFileOptions>(o => o.FileSystem = files);
+                logging.Services.Configure<OtlpFileOptions>(o => o.Path = "/logs/default.jsonl");
+                logging.Services.Configure<OtlpFileOptions>(
+                    "audit",
+                    o => o.Path = "/logs/audit.jsonl"
+                );
+                logging.AddOpenTelemetry(o =>
+                {
+                    o.AddOtlpFileExporter();
+                    o.AddOtlpFileExporter(
+                        "audit",
+                        options => options.Path = "/logs/override.jsonl"
+                    );
+                    o.AddOtlpFileExporter("audit");
+                });
+            })
+        )
+        {
+            // Act
+#pragma warning disable CA1848
+            factory.CreateLogger<OtlpFileOutputTests>().LogInformation("Audit entry");
+#pragma warning restore CA1848
+        }
+
+        // Assert
+        Assert.Single(ReadLines(files, "/logs/default.jsonl"));
+        Assert.Single(ReadLines(files, "/logs/audit.jsonl"));
+        Assert.Single(ReadLines(files, "/logs/override.jsonl"));
     }
 
     [Fact]
