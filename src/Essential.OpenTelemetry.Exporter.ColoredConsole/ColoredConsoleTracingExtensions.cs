@@ -29,6 +29,15 @@ public static class ColoredConsoleTracingExtensions
         Action<ColoredConsoleOptions> configure
     ) => AddColoredConsoleExporter(builder, name: null, configure);
 
+    /// <summary>Adds the colored console exporter using the selected options.</summary>
+    /// <param name="builder">The tracer provider builder.</param>
+    /// <param name="name">The options name, or null for default options.</param>
+    /// <returns>The supplied tracer provider builder.</returns>
+    public static TracerProviderBuilder AddColoredConsoleExporter(
+        this TracerProviderBuilder builder,
+        string? name
+    ) => AddColoredConsoleExporter(builder, name, configure: null);
+
     /// <summary>
     /// Adds Console exporter to the TracerProvider.
     /// </summary>
@@ -47,14 +56,12 @@ public static class ColoredConsoleTracingExtensions
 
         name ??= Options.DefaultName;
 
-        if (configure != null)
-        {
-            builder.ConfigureServices(services => services.Configure(name, configure));
-        }
-
         return builder.AddProcessor(sp =>
         {
-            var options = sp.GetRequiredService<IOptionsMonitor<ColoredConsoleOptions>>().Get(name);
+            var options = sp.GetRequiredService<IOptionsMonitor<ColoredConsoleOptions>>()
+                .Get(name)
+                .Clone();
+            configure?.Invoke(options);
 
             return new SimpleActivityExportProcessor(new ColoredConsoleActivityExporter(options));
         });

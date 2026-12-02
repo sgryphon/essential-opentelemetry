@@ -23,4 +23,14 @@ public class ColoredConsoleOptions
     /// Gets or sets the console to use for output. Defaults to SystemConsole.
     /// </summary>
     internal IConsole Console { get; set; } = sharedSystemConsole;
+
+    internal ColoredConsoleOptions Clone()
+    {
+        return new ColoredConsoleOptions
+        {
+            TimestampFormat = this.TimestampFormat,
+            UseUtcTimestamp = this.UseUtcTimestamp,
+            Console = this.Console,
+        };
+    }
 }

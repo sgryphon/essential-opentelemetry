@@ -28,6 +28,15 @@ public static class ColoredConsoleLoggingExtensions
         Action<ColoredConsoleOptions> configure
     ) => AddColoredConsoleExporter(loggerProviderBuilder, name: null, configure);
 
+    /// <summary>Adds the colored console exporter using the selected options.</summary>
+    /// <param name="loggerProviderBuilder">The logger provider builder.</param>
+    /// <param name="name">The options name, or null for default options.</param>
+    /// <returns>The supplied logger provider builder.</returns>
+    public static LoggerProviderBuilder AddColoredConsoleExporter(
+        this LoggerProviderBuilder loggerProviderBuilder,
+        string? name
+    ) => AddColoredConsoleExporter(loggerProviderBuilder, name, configure: null);
+
     /// <summary>
     /// Adds Console exporter with LoggerProviderBuilder.
     /// </summary>
@@ -44,22 +53,15 @@ public static class ColoredConsoleLoggingExtensions
         if (loggerProviderBuilder == null)
             throw new ArgumentNullException(nameof(loggerProviderBuilder));
 
-        name ??= Options.DefaultName;
-
-        if (configure != null)
-        {
-            loggerProviderBuilder.ConfigureServices(services =>
-                services.Configure(name, configure)
-            );
-        }
-
-        return loggerProviderBuilder.AddProcessor(sp =>
-        {
-            var options = sp.GetRequiredService<IOptionsMonitor<ColoredConsoleOptions>>().Get(name);
-
-            return new SimpleLogRecordExportProcessor(new ColoredConsoleLogRecordExporter(options));
-        });
+        return loggerProviderBuilder.AddProcessor(sp => CreateProcessor(sp, name, configure));
     }
+
+    /// <summary>Adds the colored console exporter using the default options.</summary>
+    /// <param name="loggerOptions">The logging options.</param>
+    /// <returns>The supplied logging options.</returns>
+    public static OpenTelemetryLoggerOptions AddColoredConsoleExporter(
+        this OpenTelemetryLoggerOptions loggerOptions
+    ) => AddColoredConsoleExporter(loggerOptions, name: null, configure: null);
 
     /// <summary>
     /// Adds Console exporter with OpenTelemetryLoggerOptions.
@@ -70,19 +72,47 @@ public static class ColoredConsoleLoggingExtensions
     public static OpenTelemetryLoggerOptions AddColoredConsoleExporter(
         this OpenTelemetryLoggerOptions loggerOptions,
         Action<ColoredConsoleOptions>? configure
+    ) => AddColoredConsoleExporter(loggerOptions, name: null, configure);
+
+    /// <summary>Adds the colored console exporter using the selected options.</summary>
+    /// <param name="loggerOptions">The logging options.</param>
+    /// <param name="name">The options name, or null for default options.</param>
+    /// <returns>The supplied logging options.</returns>
+    public static OpenTelemetryLoggerOptions AddColoredConsoleExporter(
+        this OpenTelemetryLoggerOptions loggerOptions,
+        string? name
+    ) => AddColoredConsoleExporter(loggerOptions, name, configure: null);
+
+    /// <summary>Adds the colored console exporter using the selected options and local overrides.</summary>
+    /// <param name="loggerOptions">The logging options.</param>
+    /// <param name="name">The options name, or null for default options.</param>
+    /// <param name="configure">Optional callback to override settings for this exporter only.</param>
+    /// <returns>The supplied logging options.</returns>
+    public static OpenTelemetryLoggerOptions AddColoredConsoleExporter(
+        this OpenTelemetryLoggerOptions loggerOptions,
+        string? name,
+        Action<ColoredConsoleOptions>? configure
     )
     {
         if (loggerOptions == null)
             throw new ArgumentNullException(nameof(loggerOptions));
 
-        var coloredConsoleOptions = new ColoredConsoleOptions();
-        configure?.Invoke(coloredConsoleOptions);
+        return loggerOptions.AddProcessor(sp => CreateProcessor(sp, name, configure));
+    }
 
-        return loggerOptions.AddProcessor(sp =>
-        {
-            return new SimpleLogRecordExportProcessor(
-                new ColoredConsoleLogRecordExporter(coloredConsoleOptions)
-            );
-        });
+    private static SimpleLogRecordExportProcessor CreateProcessor(
+        IServiceProvider? services,
+        string? name,
+        Action<ColoredConsoleOptions>? configure
+    )
+    {
+        var options =
+            services
+                ?.GetService<IOptionsMonitor<ColoredConsoleOptions>>()
+                ?.Get(name ?? Options.DefaultName)
+                .Clone()
+            ?? new ColoredConsoleOptions();
+        configure?.Invoke(options);
+        return new SimpleLogRecordExportProcessor(new ColoredConsoleLogRecordExporter(options));
     }
 }
