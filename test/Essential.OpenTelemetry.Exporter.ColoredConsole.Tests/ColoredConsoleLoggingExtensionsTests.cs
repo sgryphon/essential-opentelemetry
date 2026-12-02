@@ -31,10 +31,11 @@ public class ColoredConsoleLoggingExtensionsTests
                 logging.AddOpenTelemetry(o =>
                 {
                     o.AddColoredConsoleExporter();
-                    o.AddColoredConsoleExporter(
-                        "audit",
-                        options => options.TimestampFormat = "'AUDIT '"
-                    );
+                    o.AddColoredConsoleExporter(options =>
+                    {
+                        options.Console = auditConsole;
+                        options.TimestampFormat = "'AUDIT '";
+                    });
                 })
             );
         }

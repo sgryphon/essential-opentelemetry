@@ -342,7 +342,7 @@ public class OtlpFileOutputTests
     }
 
     [Fact]
-    public void LoggerOptionsUsesDefaultAndNamedPathsWithLocalOverridesTest()
+    public void LoggerOptionsUsesDefaultPathWithLocalOverrideTest()
     {
         // Arrange
         var files = new MockFileSystem();
@@ -350,20 +350,15 @@ public class OtlpFileOutputTests
         using (
             var factory = LoggerFactory.Create(logging =>
             {
-                logging.Services.ConfigureAll<OtlpFileOptions>(o => o.FileSystem = files);
-                logging.Services.Configure<OtlpFileOptions>(o => o.Path = "/logs/default.jsonl");
-                logging.Services.Configure<OtlpFileOptions>(
-                    "audit",
-                    o => o.Path = "/logs/audit.jsonl"
-                );
+                logging.Services.Configure<OtlpFileOptions>(o =>
+                {
+                    o.FileSystem = files;
+                    o.Path = "/logs/default.jsonl";
+                });
                 logging.AddOpenTelemetry(o =>
                 {
+                    o.AddOtlpFileExporter(options => options.Path = "/logs/override.jsonl");
                     o.AddOtlpFileExporter();
-                    o.AddOtlpFileExporter(
-                        "audit",
-                        options => options.Path = "/logs/override.jsonl"
-                    );
-                    o.AddOtlpFileExporter("audit");
                 });
             })
         )
@@ -376,7 +371,6 @@ public class OtlpFileOutputTests
 
         // Assert
         Assert.Single(ReadLines(files, "/logs/default.jsonl"));
-        Assert.Single(ReadLines(files, "/logs/audit.jsonl"));
         Assert.Single(ReadLines(files, "/logs/override.jsonl"));
     }
 

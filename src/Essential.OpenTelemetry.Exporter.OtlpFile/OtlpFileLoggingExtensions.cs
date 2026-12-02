@@ -1,4 +1,5 @@
-﻿using Essential.OpenTelemetry.Exporter;
+﻿using System.Diagnostics.CodeAnalysis;
+using Essential.OpenTelemetry.Exporter;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using OpenTelemetry;
@@ -61,48 +62,27 @@ public static class OtlpFileLoggingExtensions
         return loggerProviderBuilder.AddProcessor(sp => CreateProcessor(sp, name, configure));
     }
 
-    /// <summary>Adds the OTLP file exporter using the default options.</summary>
-    /// <param name="loggerOptions">The logging options.</param>
-    /// <returns>The supplied logging options for chaining.</returns>
-    public static OpenTelemetryLoggerOptions AddOtlpFileExporter(
-        this OpenTelemetryLoggerOptions loggerOptions
-    ) => AddOtlpFileExporter(loggerOptions, name: null, configure: null);
-
     /// <summary>
-    /// Adds OTLP File exporter with OpenTelemetryLoggerOptions.
+    /// Legacy method to add OTLP File exporter with OpenTelemetryLoggerOptions.
     /// </summary>
     /// <param name="loggerOptions"><see cref="OpenTelemetryLoggerOptions"/>.</param>
     /// <param name="configure">Optional callback to override the application's default <see cref="OtlpFileOptions"/> for this exporter.</param>
     /// <returns>The supplied instance of <see cref="OpenTelemetryLoggerOptions"/> to chain the calls.</returns>
+    // TODO: [Obsolete("Use LoggerProviderBuilder.AddOtlpFileExporter instead.")]
+    [SuppressMessage(
+        "ApiDesign",
+        "RS0027",
+        Justification = "Longer overloads extend LoggerProviderBuilder, a different receiver."
+    )]
     public static OpenTelemetryLoggerOptions AddOtlpFileExporter(
         this OpenTelemetryLoggerOptions loggerOptions,
-        Action<OtlpFileOptions>? configure
-    ) => AddOtlpFileExporter(loggerOptions, name: null, configure);
-
-    /// <summary>Adds the OTLP file exporter using the selected options.</summary>
-    /// <param name="loggerOptions">The logging options.</param>
-    /// <param name="name">The options name, or null to use the default options.</param>
-    /// <returns>The supplied logging options for chaining.</returns>
-    public static OpenTelemetryLoggerOptions AddOtlpFileExporter(
-        this OpenTelemetryLoggerOptions loggerOptions,
-        string? name
-    ) => AddOtlpFileExporter(loggerOptions, name, configure: null);
-
-    /// <summary>Adds the OTLP file exporter using the selected options and local overrides.</summary>
-    /// <param name="loggerOptions">The logging options.</param>
-    /// <param name="name">The options name, or null to use the default options.</param>
-    /// <param name="configure">Optional callback to override the selected options for this exporter.</param>
-    /// <returns>The supplied logging options for chaining.</returns>
-    public static OpenTelemetryLoggerOptions AddOtlpFileExporter(
-        this OpenTelemetryLoggerOptions loggerOptions,
-        string? name,
-        Action<OtlpFileOptions>? configure
+        Action<OtlpFileOptions>? configure = null
     )
     {
         if (loggerOptions == null)
             throw new ArgumentNullException(nameof(loggerOptions));
 
-        return loggerOptions.AddProcessor(sp => CreateProcessor(sp, name, configure));
+        return loggerOptions.AddProcessor(sp => CreateProcessor(sp, name: null, configure));
     }
 
     private static SimpleLogRecordExportProcessor CreateProcessor(
