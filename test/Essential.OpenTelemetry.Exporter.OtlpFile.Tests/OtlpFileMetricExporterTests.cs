@@ -5,6 +5,7 @@ using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using Xunit;
+using ProtoMetrics = OpenTelemetry.Proto.Metrics.V1;
 
 namespace Essential.OpenTelemetry.Exporter.OtlpFile.Tests;
 
@@ -103,6 +104,74 @@ public class OtlpFileMetricExporterTests(ITestContextAccessor tc)
         // Verify monotonic flag
         Assert.True(sum.GetProperty("isMonotonic").GetBoolean());
     }
+
+    [Fact]
+    public void UpDownCounterExportTest()
+    {
+        // Arrange
+        var output = new MockConsole();
+        using var meter = new Meter(nameof(UpDownCounterExportTest));
+        using var provider = Sdk.CreateMeterProviderBuilder()
+            .AddMeter(meter.Name)
+            .AddOtlpFileExporter(options => options.Console = output)
+            .Build();
+
+        // Act
+        meter.CreateUpDownCounter<long>("active").Add(-4);
+        meter.CreateObservableUpDownCounter<double>("balance", () => -2.5);
+        provider.ForceFlush();
+
+        // Assert
+        var sums = output
+            .Lines.Select(ParseMetric)
+            .ToDictionary(metric => metric.Name, metric => metric.Sum);
+        Assert.False(sums["active"].IsMonotonic);
+        Assert.Equal(-4L, Assert.Single(sums["active"].DataPoints).AsInt);
+        Assert.False(sums["balance"].IsMonotonic);
+        Assert.Equal(-2.5, Assert.Single(sums["balance"].DataPoints).AsDouble);
+    }
+
+    [Theory]
+    [InlineData(MetricReaderTemporalityPreference.Cumulative)]
+    [InlineData(MetricReaderTemporalityPreference.Delta)]
+    public void ReaderTemporalityTest(MetricReaderTemporalityPreference preference)
+    {
+        // Arrange
+        var output = new MockConsole();
+        using var meter = new Meter(nameof(ReaderTemporalityTest));
+        var exporter = new OtlpFileMetricExporter(new OtlpFileOptions { Console = output });
+        using var provider = Sdk.CreateMeterProviderBuilder()
+            .AddMeter(meter.Name)
+            .AddView("exponential", new Base2ExponentialBucketHistogramConfiguration())
+            .AddReader(
+                new BaseExportingMetricReader(exporter) { TemporalityPreference = preference }
+            )
+            .Build();
+
+        // Act
+        meter.CreateCounter<int>("requests").Add(1);
+        meter.CreateHistogram<int>("duration").Record(7);
+        meter.CreateHistogram<int>("exponential").Record(5);
+        provider.ForceFlush();
+
+        // Assert
+        var metrics = output.Lines.Select(ParseMetric).ToDictionary(metric => metric.Name);
+        var expected =
+            preference == MetricReaderTemporalityPreference.Delta
+                ? ProtoMetrics.AggregationTemporality.Delta
+                : ProtoMetrics.AggregationTemporality.Cumulative;
+        Assert.True(metrics["requests"].Sum.IsMonotonic);
+        Assert.Equal(expected, metrics["requests"].Sum.AggregationTemporality);
+        Assert.Equal(expected, metrics["duration"].Histogram.AggregationTemporality);
+        Assert.Equal(expected, metrics["exponential"].ExponentialHistogram.AggregationTemporality);
+    }
+
+    private static ProtoMetrics.Metric ParseMetric(string line) =>
+        ProtoMetrics
+            .MetricsData.Parser.ParseJson(line)
+            .ResourceMetrics.Single()
+            .ScopeMetrics.Single()
+            .Metrics.Single();
 
     [Fact]
     public void GaugeMetricExportTest()
