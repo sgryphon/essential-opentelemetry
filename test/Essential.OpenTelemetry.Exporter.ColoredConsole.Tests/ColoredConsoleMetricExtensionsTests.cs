@@ -15,33 +15,62 @@ namespace Essential.OpenTelemetry.Exporter.ColoredConsole.Tests;
 public class ColoredConsoleMetricExtensionsTests()
 {
     [Fact]
-    public async Task BasicMetricConfigureOptionsTest()
+    public void SameNameReadersKeepTheirOwnIntervalAndTimeoutTest()
     {
         // Arrange
         var services = new ServiceCollection();
 
+        services.Configure<PeriodicExportingMetricReaderOptions>(
+            "shared",
+            o =>
+            {
+                o.ExportIntervalMilliseconds = 60_000;
+                o.ExportTimeoutMilliseconds = 2_000;
+            }
+        );
+        PeriodicExportingMetricReaderOptions? fast = null;
+        PeriodicExportingMetricReaderOptions? slow = null;
         services
             .AddOpenTelemetry()
             .WithMetrics(metrics =>
             {
-                metrics
-                    .AddMeter("TestMeter")
-                    .AddColoredConsoleExporter(configure => { }, exportIntervalMilliseconds: 5000);
+                metrics.AddColoredConsoleExporter(
+                    "shared",
+                    null,
+                    o =>
+                    {
+                        o.ExportIntervalMilliseconds = 5_000;
+                        fast = o;
+                    }
+                );
+                metrics.AddColoredConsoleExporter(
+                    "shared",
+                    null,
+                    o =>
+                    {
+                        o.ExportTimeoutMilliseconds = 3_000;
+                        slow = o;
+                    }
+                );
             });
 
         // Act
         using var sp = services.BuildServiceProvider();
+        sp.GetRequiredService<MeterProvider>();
 
-        // Assert - verify the options were configured correctly
-        var readerOptions = sp.GetRequiredService<
-            IOptionsMonitor<PeriodicExportingMetricReaderOptions>
-        >()
-            .Get(Options.DefaultName);
-        Assert.Equal(5000, readerOptions.ExportIntervalMilliseconds);
+        // Assert: each reader inherits only the setting it didn't override.
+        Assert.NotNull(fast);
+        Assert.Equal(5_000, fast.ExportIntervalMilliseconds);
+        Assert.Equal(2_000, fast.ExportTimeoutMilliseconds);
+        Assert.NotNull(slow);
+        Assert.Equal(60_000, slow.ExportIntervalMilliseconds);
+        Assert.Equal(3_000, slow.ExportTimeoutMilliseconds);
     }
 
-    [Fact]
-    public async Task BasicMetricSettingsCheckViaReflectionTest()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(5000)]
+    public void BasicMetricSettingsCheckViaReflectionTest(int? exportIntervalMilliseconds)
     {
         // Arrange
         var mockConsole = new MockConsole();
@@ -50,8 +79,11 @@ public class ColoredConsoleMetricExtensionsTests()
 
         var meterBuilder = Sdk.CreateMeterProviderBuilder()
             .ConfigureResource(r => r.AddService("myservice"))
-            .AddMeter(meter.Name)
-            .AddColoredConsoleExporter();
+            .AddMeter(meter.Name);
+        if (exportIntervalMilliseconds.HasValue)
+            meterBuilder.AddColoredConsoleExporter(exportIntervalMilliseconds.Value);
+        else
+            meterBuilder.AddColoredConsoleExporter();
 
         // Act
         using var meterProvider = meterBuilder.Build();
@@ -70,7 +102,7 @@ public class ColoredConsoleMetricExtensionsTests()
             BindingFlags.NonPublic | BindingFlags.Instance
         );
         var interval = (int?)intervalField?.GetValue(reader);
-        Assert.Equal(60_000, interval);
+        Assert.Equal(exportIntervalMilliseconds ?? 60_000, interval);
     }
 
     [Fact]
@@ -86,8 +118,7 @@ public class ColoredConsoleMetricExtensionsTests()
             .AddMeter(meter.Name)
             .AddColoredConsoleExporter(
                 name: null,
-                configureExporter: null,
-                periodicReaderOptions =>
+                configurePeriodicReader: periodicReaderOptions =>
                 {
                     periodicReaderOptions.ExportIntervalMilliseconds = 2000;
                     periodicReaderOptions.ExportTimeoutMilliseconds = 3000;

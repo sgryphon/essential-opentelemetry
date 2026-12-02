@@ -71,10 +71,7 @@ public class MetricsBenchmarks : BenchmarkBase
             {
                 metrics
                     .AddMeter(ServiceName)
-                    .AddColoredConsoleExporter(
-                        configure => { },
-                        Configuration.MetricsExportIntervalMilliseconds
-                    );
+                    .AddColoredConsoleExporter(Configuration.MetricsExportIntervalMilliseconds);
             });
         _coloredConsoleHost = coloredBuilder.Build();
         _coloredMeterProvider = _coloredConsoleHost.Services.GetRequiredService<MeterProvider>();

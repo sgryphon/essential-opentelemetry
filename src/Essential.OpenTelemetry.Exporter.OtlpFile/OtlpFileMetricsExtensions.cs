@@ -14,11 +14,9 @@ public static class OtlpFileMetricsExtensions
     private const int DefaultExportIntervalMilliseconds = 60_000;
     private const int DefaultExportTimeoutMilliseconds = 30_000;
 
-    /// <summary>
-    /// Adds OTLP File exporter to the MeterProvider.
-    /// </summary>
-    /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
+    /// <summary>Adds the OTLP file exporter using default options.</summary>
+    /// <param name="builder">The meter provider builder.</param>
+    /// <returns>The supplied builder.</returns>
     public static MeterProviderBuilder AddOtlpFileExporter(this MeterProviderBuilder builder) =>
         AddOtlpFileExporter(builder, name: null, configure: null);
 
@@ -30,66 +28,39 @@ public static class OtlpFileMetricsExtensions
     /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
     public static MeterProviderBuilder AddOtlpFileExporter(
         this MeterProviderBuilder builder,
-        Action<OtlpFileOptions> configure
-    ) => AddOtlpFileExporter(builder, name: null, configure);
-
-    /// <summary>
-    /// Adds OTLP File exporter to the MeterProvider.
-    /// </summary>
-    /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <param name="name">Optional name which is used when retrieving options.</param>
-    /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
-    public static MeterProviderBuilder AddOtlpFileExporter(
-        this MeterProviderBuilder builder,
-        string? name
-    ) => AddOtlpFileExporter(builder, name, configureExporter: null, configurePeriodicReader: null);
-
-    /// <summary>
-    /// Adds OTLP File exporter to the MeterProvider.
-    /// </summary>
-    /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <param name="name">Optional name which is used when retrieving options.</param>
-    /// <param name="configure">Optional callback action for configuring <see cref="OtlpFileOptions"/>.</param>
-    /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
-    public static MeterProviderBuilder AddOtlpFileExporter(
-        this MeterProviderBuilder builder,
-        string? name,
         Action<OtlpFileOptions>? configure
-    ) => AddOtlpFileExporter(builder, name, configure, configurePeriodicReader: null);
+    ) => AddOtlpFileExporter(builder, name: null, configure);
 
     /// <summary>
     /// Adds OTLP File exporter to the MeterProvider with configurable export interval.
     /// </summary>
     /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <param name="configure">Callback action for configuring <see cref="OtlpFileOptions"/>.</param>
-    /// <param name="exportIntervalMilliseconds">The export interval in milliseconds.</param>
-    /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
+    /// <param name="exportIntervalMilliseconds">The export interval for this reader in milliseconds.</param>
+    /// <returns>The instance of <see cref="MeterProviderBuilder"/> builder to chain the calls.</returns>
     public static MeterProviderBuilder AddOtlpFileExporter(
         this MeterProviderBuilder builder,
-        Action<OtlpFileOptions> configure,
         int exportIntervalMilliseconds
     ) =>
         AddOtlpFileExporter(
             builder,
             name: null,
-            configure,
-            periodicReaderOptions =>
-                periodicReaderOptions.ExportIntervalMilliseconds = exportIntervalMilliseconds
+            configurePeriodicReader: reader =>
+                reader.ExportIntervalMilliseconds = exportIntervalMilliseconds
         );
 
     /// <summary>
     /// Adds OTLP File exporter to the MeterProvider.
     /// </summary>
     /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <param name="name">Optional name which is used when retrieving options.</param>
-    /// <param name="configureExporter">Optional callback action for configuring <see cref="OtlpFileOptions"/>.</param>
-    /// <param name="configurePeriodicReader">Optional callback action for configuring <see cref="PeriodicExportingMetricReaderOptions"/>.</param>
+    /// <param name="name">The name used for both exporter and reader options, or null for the default options.</param>
+    /// <param name="configure">Optional callback to override settings for this exporter.</param>
+    /// <param name="configurePeriodicReader">Optional callback to override the selected interval and timeout for this reader only.</param>
     /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
     public static MeterProviderBuilder AddOtlpFileExporter(
         this MeterProviderBuilder builder,
         string? name,
-        Action<OtlpFileOptions>? configureExporter,
-        Action<PeriodicExportingMetricReaderOptions>? configurePeriodicReader
+        Action<OtlpFileOptions>? configure = null,
+        Action<PeriodicExportingMetricReaderOptions>? configurePeriodicReader = null
     )
     {
         if (builder == null)
@@ -97,24 +68,27 @@ public static class OtlpFileMetricsExtensions
 
         name ??= Options.DefaultName;
 
-        if (configurePeriodicReader != null)
-        {
-            builder.ConfigureServices(services =>
-                services.Configure(name, configurePeriodicReader)
-            );
-        }
-
         return builder.AddReader(sp =>
         {
             var exporterOptions = sp.GetRequiredService<IOptionsMonitor<OtlpFileOptions>>()
                 .Get(name)
                 .Clone();
-            configureExporter?.Invoke(exporterOptions);
+            configure?.Invoke(exporterOptions);
 
             var periodicReaderOptions = sp.GetRequiredService<
                 IOptionsMonitor<PeriodicExportingMetricReaderOptions>
             >()
                 .Get(name);
+
+            if (configurePeriodicReader != null)
+            {
+                periodicReaderOptions = new PeriodicExportingMetricReaderOptions
+                {
+                    ExportIntervalMilliseconds = periodicReaderOptions.ExportIntervalMilliseconds,
+                    ExportTimeoutMilliseconds = periodicReaderOptions.ExportTimeoutMilliseconds,
+                };
+                configurePeriodicReader(periodicReaderOptions);
+            }
 
             var exporter = new OtlpFileMetricExporter(exporterOptions);
             return new PeriodicExportingMetricReader(

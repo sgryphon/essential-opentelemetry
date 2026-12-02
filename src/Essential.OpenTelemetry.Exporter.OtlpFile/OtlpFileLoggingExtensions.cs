@@ -11,11 +11,9 @@ namespace Essential.OpenTelemetry;
 /// </summary>
 public static class OtlpFileLoggingExtensions
 {
-    /// <summary>
-    /// Adds OTLP File exporter with LoggerProviderBuilder.
-    /// </summary>
-    /// <param name="loggerProviderBuilder"><see cref="LoggerProviderBuilder"/>.</param>
-    /// <returns>The supplied instance of <see cref="LoggerProviderBuilder"/> to chain the calls.</returns>
+    /// <summary>Adds the OTLP file exporter using default options.</summary>
+    /// <param name="loggerProviderBuilder">The logger provider builder.</param>
+    /// <returns>The supplied builder.</returns>
     public static LoggerProviderBuilder AddOtlpFileExporter(
         this LoggerProviderBuilder loggerProviderBuilder
     ) => AddOtlpFileExporter(loggerProviderBuilder, name: null, configure: null);
@@ -28,19 +26,8 @@ public static class OtlpFileLoggingExtensions
     /// <returns>The supplied instance of <see cref="LoggerProviderBuilder"/> to chain the calls.</returns>
     public static LoggerProviderBuilder AddOtlpFileExporter(
         this LoggerProviderBuilder loggerProviderBuilder,
-        Action<OtlpFileOptions> configure
+        Action<OtlpFileOptions>? configure
     ) => AddOtlpFileExporter(loggerProviderBuilder, name: null, configure);
-
-    /// <summary>
-    /// Adds OTLP File exporter with LoggerProviderBuilder.
-    /// </summary>
-    /// <param name="loggerProviderBuilder"><see cref="LoggerProviderBuilder"/>.</param>
-    /// <param name="name">Optional name which is used when retrieving options.</param>
-    /// <returns>The supplied instance of <see cref="LoggerProviderBuilder"/> to chain the calls.</returns>
-    public static LoggerProviderBuilder AddOtlpFileExporter(
-        this LoggerProviderBuilder loggerProviderBuilder,
-        string? name
-    ) => AddOtlpFileExporter(loggerProviderBuilder, name, configure: null);
 
     /// <summary>
     /// Adds OTLP File exporter with LoggerProviderBuilder.
@@ -52,47 +39,28 @@ public static class OtlpFileLoggingExtensions
     public static LoggerProviderBuilder AddOtlpFileExporter(
         this LoggerProviderBuilder loggerProviderBuilder,
         string? name,
-        Action<OtlpFileOptions>? configure
+        Action<OtlpFileOptions>? configure = null
     )
     {
         if (loggerProviderBuilder == null)
             throw new ArgumentNullException(nameof(loggerProviderBuilder));
 
-        name ??= Options.DefaultName;
-
-        return loggerProviderBuilder.AddProcessor(sp =>
-        {
-            var options = sp.GetRequiredService<IOptionsMonitor<OtlpFileOptions>>()
-                .Get(name)
-                .Clone();
-            configure?.Invoke(options);
-
-            return new SimpleLogRecordExportProcessor(new OtlpFileLogRecordExporter(options));
-        });
+        return loggerProviderBuilder.AddProcessor(sp => CreateProcessor(sp, name, configure));
     }
 
-    /// <summary>
-    /// Adds OTLP File exporter with OpenTelemetryLoggerOptions.
-    /// </summary>
-    /// <param name="loggerOptions"><see cref="OpenTelemetryLoggerOptions"/>.</param>
-    /// <param name="configure">Callback action for configuring <see cref="OtlpFileOptions"/>.</param>
-    /// <returns>The supplied instance of <see cref="OpenTelemetryLoggerOptions"/> to chain the calls.</returns>
-    public static OpenTelemetryLoggerOptions AddOtlpFileExporter(
-        this OpenTelemetryLoggerOptions loggerOptions,
+    internal static SimpleLogRecordExportProcessor CreateProcessor(
+        IServiceProvider? services,
+        string? name,
         Action<OtlpFileOptions>? configure
     )
     {
-        if (loggerOptions == null)
-            throw new ArgumentNullException(nameof(loggerOptions));
-
-        var otlpFileOptions = new OtlpFileOptions();
-        configure?.Invoke(otlpFileOptions);
-
-        return loggerOptions.AddProcessor(sp =>
-        {
-            return new SimpleLogRecordExportProcessor(
-                new OtlpFileLogRecordExporter(otlpFileOptions)
-            );
-        });
+        var options =
+            services
+                ?.GetService<IOptionsMonitor<OtlpFileOptions>>()
+                ?.Get(name ?? Options.DefaultName)
+                .Clone()
+            ?? new OtlpFileOptions();
+        configure?.Invoke(options);
+        return new SimpleLogRecordExportProcessor(new OtlpFileLogRecordExporter(options));
     }
 }

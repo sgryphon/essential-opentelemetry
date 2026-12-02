@@ -44,7 +44,7 @@ builder
             .AddView(instrument =>
                 instrument.Name.StartsWith("http.server.request", StringComparison.Ordinal)
                     ? null : MetricStreamConfiguration.Drop)
-            .AddColoredConsoleExporter(options => { }, exportIntervalMilliseconds: 30_000);
+            .AddColoredConsoleExporter(exportIntervalMilliseconds: 30_000);
     });
 
 var app = builder.Build();
@@ -115,7 +115,7 @@ Note that outputting individual metric counters to the console may not be very i
         .AddView(instrument =>
             instrument.Name.StartsWith("http.server.request", StringComparison.Ordinal)
                 ? null : MetricStreamConfiguration.Drop)
-        .AddColoredConsoleExporter(options => { }, exportIntervalMilliseconds: 30_000);
+        .AddColoredConsoleExporter(exportIntervalMilliseconds: 30_000);
 })
 ```
 

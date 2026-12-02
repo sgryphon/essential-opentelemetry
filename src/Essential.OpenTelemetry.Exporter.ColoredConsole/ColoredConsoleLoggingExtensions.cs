@@ -6,13 +6,12 @@ using OpenTelemetry.Logs;
 
 namespace Essential.OpenTelemetry;
 
+/// <summary>Registers the colored console exporter with a logging provider builder.</summary>
 public static class ColoredConsoleLoggingExtensions
 {
-    /// <summary>
-    /// Adds Console exporter with LoggerProviderBuilder.
-    /// </summary>
-    /// <param name="loggerProviderBuilder"><see cref="LoggerProviderBuilder"/>.</param>
-    /// <returns>The supplied instance of <see cref="LoggerProviderBuilder"/> to chain the calls.</returns>
+    /// <summary>Adds the colored console exporter using default options.</summary>
+    /// <param name="loggerProviderBuilder">The logger provider builder.</param>
+    /// <returns>The supplied builder.</returns>
     public static LoggerProviderBuilder AddColoredConsoleExporter(
         this LoggerProviderBuilder loggerProviderBuilder
     ) => AddColoredConsoleExporter(loggerProviderBuilder, name: null, configure: null);
@@ -25,7 +24,7 @@ public static class ColoredConsoleLoggingExtensions
     /// <returns>The supplied instance of <see cref="LoggerProviderBuilder"/> to chain the calls.</returns>
     public static LoggerProviderBuilder AddColoredConsoleExporter(
         this LoggerProviderBuilder loggerProviderBuilder,
-        Action<ColoredConsoleOptions> configure
+        Action<ColoredConsoleOptions>? configure
     ) => AddColoredConsoleExporter(loggerProviderBuilder, name: null, configure);
 
     /// <summary>
@@ -38,51 +37,28 @@ public static class ColoredConsoleLoggingExtensions
     public static LoggerProviderBuilder AddColoredConsoleExporter(
         this LoggerProviderBuilder loggerProviderBuilder,
         string? name,
-        Action<ColoredConsoleOptions>? configure
+        Action<ColoredConsoleOptions>? configure = null
     )
     {
         if (loggerProviderBuilder == null)
             throw new ArgumentNullException(nameof(loggerProviderBuilder));
 
-        name ??= Options.DefaultName;
-
-        if (configure != null)
-        {
-            loggerProviderBuilder.ConfigureServices(services =>
-                services.Configure(name, configure)
-            );
-        }
-
-        return loggerProviderBuilder.AddProcessor(sp =>
-        {
-            var options = sp.GetRequiredService<IOptionsMonitor<ColoredConsoleOptions>>().Get(name);
-
-            return new SimpleLogRecordExportProcessor(new ColoredConsoleLogRecordExporter(options));
-        });
+        return loggerProviderBuilder.AddProcessor(sp => CreateProcessor(sp, name, configure));
     }
 
-    /// <summary>
-    /// Adds Console exporter with OpenTelemetryLoggerOptions.
-    /// </summary>
-    /// <param name="loggerOptions"><see cref="OpenTelemetryLoggerOptions"/>.</param>
-    /// <param name="configure">Callback action for configuring <see cref="ColoredConsoleOptions"/>.</param>
-    /// <returns>The supplied instance of <see cref="OpenTelemetryLoggerOptions"/> to chain the calls.</returns>
-    public static OpenTelemetryLoggerOptions AddColoredConsoleExporter(
-        this OpenTelemetryLoggerOptions loggerOptions,
+    internal static SimpleLogRecordExportProcessor CreateProcessor(
+        IServiceProvider? services,
+        string? name,
         Action<ColoredConsoleOptions>? configure
     )
     {
-        if (loggerOptions == null)
-            throw new ArgumentNullException(nameof(loggerOptions));
-
-        var coloredConsoleOptions = new ColoredConsoleOptions();
-        configure?.Invoke(coloredConsoleOptions);
-
-        return loggerOptions.AddProcessor(sp =>
-        {
-            return new SimpleLogRecordExportProcessor(
-                new ColoredConsoleLogRecordExporter(coloredConsoleOptions)
-            );
-        });
+        var options =
+            services
+                ?.GetService<IOptionsMonitor<ColoredConsoleOptions>>()
+                ?.Get(name ?? Options.DefaultName)
+                .Clone()
+            ?? new ColoredConsoleOptions();
+        configure?.Invoke(options);
+        return new SimpleLogRecordExportProcessor(new ColoredConsoleLogRecordExporter(options));
     }
 }
