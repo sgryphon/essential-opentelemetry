@@ -1,5 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
-using Essential.OpenTelemetry.Exporter;
+﻿using Essential.OpenTelemetry.Exporter;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using OpenTelemetry;
@@ -33,24 +32,6 @@ public static class OtlpFileMetricsExtensions
     ) => AddOtlpFileExporter(builder, name: null, configure);
 
     /// <summary>
-    /// Adds OTLP File exporter to the MeterProvider.
-    /// </summary>
-    /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <param name="name">Optional name which is used when retrieving options.</param>
-    /// <param name="configure">Optional callback action for configuring <see cref="OtlpFileOptions"/>.</param>
-    /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
-    [SuppressMessage(
-        "ApiDesign",
-        "RS0027",
-        Justification = "The longer reader configuration overload requires all arguments."
-    )]
-    public static MeterProviderBuilder AddOtlpFileExporter(
-        this MeterProviderBuilder builder,
-        string? name,
-        Action<OtlpFileOptions>? configure = null
-    ) => AddOtlpFileExporter(builder, name, configure, configurePeriodicReader: null);
-
-    /// <summary>
     /// Adds OTLP File exporter to the MeterProvider with configurable export interval.
     /// </summary>
     /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
@@ -59,41 +40,27 @@ public static class OtlpFileMetricsExtensions
     public static MeterProviderBuilder AddOtlpFileExporter(
         this MeterProviderBuilder builder,
         int exportIntervalMilliseconds
-    ) => AddOtlpFileExporter(builder, configure: null, exportIntervalMilliseconds);
-
-    /// <summary>
-    /// Adds OTLP File exporter to the MeterProvider with configurable export interval.
-    /// </summary>
-    /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <param name="configure">Callback action for configuring <see cref="OtlpFileOptions"/>.</param>
-    /// <param name="exportIntervalMilliseconds">The export interval in milliseconds.</param>
-    /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
-    public static MeterProviderBuilder AddOtlpFileExporter(
-        this MeterProviderBuilder builder,
-        Action<OtlpFileOptions>? configure,
-        int exportIntervalMilliseconds
     ) =>
         AddOtlpFileExporter(
             builder,
             name: null,
-            configure,
-            periodicReaderOptions =>
-                periodicReaderOptions.ExportIntervalMilliseconds = exportIntervalMilliseconds
+            configurePeriodicReader: reader =>
+                reader.ExportIntervalMilliseconds = exportIntervalMilliseconds
         );
 
     /// <summary>
     /// Adds OTLP File exporter to the MeterProvider.
     /// </summary>
     /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <param name="name">Optional name which is used when retrieving options.</param>
-    /// <param name="configureExporter">Optional callback action for configuring <see cref="OtlpFileOptions"/>.</param>
+    /// <param name="name">The name used for both exporter and reader options, or null for the default options.</param>
+    /// <param name="configure">Optional callback to override settings for this exporter.</param>
     /// <param name="configurePeriodicReader">Optional callback to override the selected interval and timeout for this reader only.</param>
     /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
     public static MeterProviderBuilder AddOtlpFileExporter(
         this MeterProviderBuilder builder,
         string? name,
-        Action<OtlpFileOptions>? configureExporter,
-        Action<PeriodicExportingMetricReaderOptions>? configurePeriodicReader
+        Action<OtlpFileOptions>? configure = null,
+        Action<PeriodicExportingMetricReaderOptions>? configurePeriodicReader = null
     )
     {
         if (builder == null)
@@ -106,7 +73,7 @@ public static class OtlpFileMetricsExtensions
             var exporterOptions = sp.GetRequiredService<IOptionsMonitor<OtlpFileOptions>>()
                 .Get(name)
                 .Clone();
-            configureExporter?.Invoke(exporterOptions);
+            configure?.Invoke(exporterOptions);
 
             var periodicReaderOptions = sp.GetRequiredService<
                 IOptionsMonitor<PeriodicExportingMetricReaderOptions>

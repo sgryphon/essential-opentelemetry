@@ -1,5 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
-using Essential.OpenTelemetry.Exporter;
+﻿using Essential.OpenTelemetry.Exporter;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using OpenTelemetry.Metrics;
@@ -29,24 +28,6 @@ public static class ColoredConsoleMetricsExtensions
         Action<ColoredConsoleOptions>? configure
     ) => AddColoredConsoleExporter(builder, name: null, configure);
 
-    /// <summary>
-    /// Adds ColoredConsole exporter to the MeterProvider.
-    /// </summary>
-    /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <param name="name">Optional name which is used when retrieving options.</param>
-    /// <param name="configure">Optional callback action for configuring <see cref="ColoredConsoleOptions"/>.</param>
-    /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
-    [SuppressMessage(
-        "ApiDesign",
-        "RS0027",
-        Justification = "The longer reader configuration overload requires all arguments."
-    )]
-    public static MeterProviderBuilder AddColoredConsoleExporter(
-        this MeterProviderBuilder builder,
-        string? name,
-        Action<ColoredConsoleOptions>? configure = null
-    ) => AddColoredConsoleExporter(builder, name, configure, configurePeriodicReader: null);
-
     /// <summary>Adds the colored console exporter with the specified interval.</summary>
     /// <param name="builder">The meter provider builder.</param>
     /// <param name="exportIntervalMilliseconds">The export interval for this reader in milliseconds.</param>
@@ -58,43 +39,23 @@ public static class ColoredConsoleMetricsExtensions
         AddColoredConsoleExporter(
             builder,
             name: null,
-            configureExporter: null,
-            reader => reader.ExportIntervalMilliseconds = exportIntervalMilliseconds
-        );
-
-    /// <summary>
-    /// Adds ColoredConsole exporter to the MeterProvider with configurable export interval.
-    /// </summary>
-    /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <param name="configure">Callback action for configuring <see cref="ColoredConsoleOptions"/>.</param>
-    /// <param name="exportIntervalMilliseconds">The export interval in milliseconds.</param>
-    /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
-    public static MeterProviderBuilder AddColoredConsoleExporter(
-        this MeterProviderBuilder builder,
-        Action<ColoredConsoleOptions> configure,
-        int exportIntervalMilliseconds
-    ) =>
-        AddColoredConsoleExporter(
-            builder,
-            name: null,
-            configure,
-            periodicReaderOptions =>
-                periodicReaderOptions.ExportIntervalMilliseconds = exportIntervalMilliseconds
+            configurePeriodicReader: reader =>
+                reader.ExportIntervalMilliseconds = exportIntervalMilliseconds
         );
 
     /// <summary>
     /// Adds ColoredConsole exporter to the MeterProvider.
     /// </summary>
     /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <param name="name">Optional name which is used when retrieving options.</param>
-    /// <param name="configureExporter">Optional callback action for configuring <see cref="ColoredConsoleOptions"/>.</param>
-    /// <param name="configurePeriodicReader">Optional callback action for configuring <see cref="PeriodicExportingMetricReaderOptions"/>.</param>
+    /// <param name="name">The name used for both exporter and reader options, or null for the default options.</param>
+    /// <param name="configure">Optional callback to override settings for this exporter.</param>
+    /// <param name="configurePeriodicReader">Optional callback to override the interval and timeout for this reader.</param>
     /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
     public static MeterProviderBuilder AddColoredConsoleExporter(
         this MeterProviderBuilder builder,
         string? name,
-        Action<ColoredConsoleOptions>? configureExporter,
-        Action<PeriodicExportingMetricReaderOptions>? configurePeriodicReader
+        Action<ColoredConsoleOptions>? configure = null,
+        Action<PeriodicExportingMetricReaderOptions>? configurePeriodicReader = null
     )
     {
         if (builder == null)
@@ -107,7 +68,7 @@ public static class ColoredConsoleMetricsExtensions
             var exporterOptions = sp.GetRequiredService<IOptionsMonitor<ColoredConsoleOptions>>()
                 .Get(name)
                 .Clone();
-            configureExporter?.Invoke(exporterOptions);
+            configure?.Invoke(exporterOptions);
 
             var periodicReaderOptions = sp.GetRequiredService<
                 IOptionsMonitor<PeriodicExportingMetricReaderOptions>

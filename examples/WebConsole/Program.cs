@@ -34,7 +34,7 @@ builder
                     ? null
                     : MetricStreamConfiguration.Drop
             )
-            .AddColoredConsoleExporter(options => { }, exportIntervalMilliseconds: 60_000);
+            .AddColoredConsoleExporter(exportIntervalMilliseconds: 60_000);
     });
 
 var app = builder.Build();

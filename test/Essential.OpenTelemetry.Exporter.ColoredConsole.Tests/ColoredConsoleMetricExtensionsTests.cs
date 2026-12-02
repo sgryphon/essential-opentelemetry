@@ -118,8 +118,7 @@ public class ColoredConsoleMetricExtensionsTests()
             .AddMeter(meter.Name)
             .AddColoredConsoleExporter(
                 name: null,
-                configureExporter: null,
-                periodicReaderOptions =>
+                configurePeriodicReader: periodicReaderOptions =>
                 {
                     periodicReaderOptions.ExportIntervalMilliseconds = 2000;
                     periodicReaderOptions.ExportTimeoutMilliseconds = 3000;

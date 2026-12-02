@@ -21,12 +21,13 @@ public class ColoredConsoleMetricExporterTests(ITestContextAccessor tc)
             .ConfigureResource(r => r.AddService("myservice"))
             .AddMeter(meter.Name)
             .AddColoredConsoleExporter(
+                name: null,
                 configure =>
                 {
                     configure.TimestampFormat = string.Empty;
                     configure.Console = mockConsole;
                 },
-                exportIntervalMilliseconds: 100
+                reader => reader.ExportIntervalMilliseconds = 100
             )
             .Build();
 
@@ -62,12 +63,13 @@ public class ColoredConsoleMetricExporterTests(ITestContextAccessor tc)
             .ConfigureResource(r => r.AddService("myservice"))
             .AddMeter(meter.Name)
             .AddColoredConsoleExporter(
+                name: null,
                 configure =>
                 {
                     configure.TimestampFormat = string.Empty;
                     configure.Console = mockConsole;
                 },
-                exportIntervalMilliseconds: 100
+                reader => reader.ExportIntervalMilliseconds = 100
             )
             .Build();
 
@@ -104,11 +106,12 @@ public class ColoredConsoleMetricExporterTests(ITestContextAccessor tc)
             .ConfigureResource(r => r.AddService("myservice"))
             .AddMeter(meter.Name)
             .AddColoredConsoleExporter(
+                name: null,
                 configure =>
                 {
                     configure.Console = mockConsole;
                 },
-                exportIntervalMilliseconds: 1000
+                reader => reader.ExportIntervalMilliseconds = 1000
             )
             .Build();
 
@@ -165,12 +168,13 @@ public class ColoredConsoleMetricExporterTests(ITestContextAccessor tc)
             .ConfigureResource(r => r.AddService("myservice"))
             .AddMeter(meter.Name)
             .AddColoredConsoleExporter(
+                name: null,
                 configure =>
                 {
                     configure.TimestampFormat = string.Empty;
                     configure.Console = mockConsole;
                 },
-                exportIntervalMilliseconds: 100
+                reader => reader.ExportIntervalMilliseconds = 100
             )
             .Build();
 
@@ -213,13 +217,14 @@ public class ColoredConsoleMetricExporterTests(ITestContextAccessor tc)
             .ConfigureResource(r => r.AddService("myservice"))
             .AddMeter(meter.Name)
             .AddColoredConsoleExporter(
+                name: null,
                 configure =>
                 {
                     configure.TimestampFormat = timestampFormat;
                     configure.UseUtcTimestamp = false;
                     configure.Console = mockConsole;
                 },
-                exportIntervalMilliseconds: 100
+                reader => reader.ExportIntervalMilliseconds = 100
             )
             .Build();
 
@@ -249,12 +254,13 @@ public class ColoredConsoleMetricExporterTests(ITestContextAccessor tc)
             .ConfigureResource(r => r.AddService("myservice"))
             .AddMeter(meter.Name)
             .AddColoredConsoleExporter(
+                name: null,
                 configure =>
                 {
                     configure.TimestampFormat = string.Empty;
                     configure.Console = mockConsole;
                 },
-                exportIntervalMilliseconds: 100
+                reader => reader.ExportIntervalMilliseconds = 100
             )
             .Build();
 

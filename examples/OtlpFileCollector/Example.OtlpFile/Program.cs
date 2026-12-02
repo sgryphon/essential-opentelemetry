@@ -86,7 +86,7 @@ builder
         //     otlpOptions.Endpoint = new Uri("http://127.0.0.1:14317");
         // });
         // metrics.AddConsoleExporter();
-        metrics.AddOtlpFileExporter(configure => { }, 3000);
+        metrics.AddOtlpFileExporter(exportIntervalMilliseconds: 3000);
     });
 
 // Configure logging options
