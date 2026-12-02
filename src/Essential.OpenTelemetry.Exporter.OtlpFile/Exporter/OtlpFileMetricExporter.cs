@@ -31,6 +31,12 @@ internal sealed class OtlpFileMetricExporter : OtlpFileExporter<Metric>
         // Output one JSONL line per metric (unbatched, unlike the Collector file exporter)
         foreach (var metric in batch)
         {
+            var protoMetric = ConvertToOtlpMetric(metric);
+            if (protoMetric == null)
+            {
+                continue;
+            }
+
             var scopeName = metric.MeterName ?? string.Empty;
             var scopeVersion = metric.MeterVersion ?? string.Empty;
 
@@ -46,11 +52,7 @@ internal sealed class OtlpFileMetricExporter : OtlpFileExporter<Metric>
                 },
             };
 
-            foreach (var protoMetric in ConvertToOtlpMetrics(metric))
-            {
-                scopeMetrics.Metrics.Add(protoMetric);
-            }
-
+            scopeMetrics.Metrics.Add(protoMetric);
             resourceMetrics.ScopeMetrics.Add(scopeMetrics);
             metricsData.ResourceMetrics.Add(resourceMetrics);
 
@@ -67,7 +69,7 @@ internal sealed class OtlpFileMetricExporter : OtlpFileExporter<Metric>
         return result;
     }
 
-    private static IEnumerable<ProtoMetrics.Metric> ConvertToOtlpMetrics(Metric metric)
+    private static ProtoMetrics.Metric? ConvertToOtlpMetric(Metric metric)
     {
         // In OpenTelemetry SDK, a Metric may have multiple metric points with different tag sets.
         // We need to group them into a single OTLP Metric message.
@@ -87,6 +89,8 @@ internal sealed class OtlpFileMetricExporter : OtlpFileExporter<Metric>
                 break;
             case MetricType.LongSum:
             case MetricType.DoubleSum:
+            case MetricType.LongSumNonMonotonic:
+            case MetricType.DoubleSumNonMonotonic:
                 ConvertSum(metric, protoMetric);
                 break;
             case MetricType.Histogram:
@@ -97,11 +101,19 @@ internal sealed class OtlpFileMetricExporter : OtlpFileExporter<Metric>
                 break;
             default:
                 // Unknown metric type, skip
-                yield break;
+                return null;
         }
 
-        yield return protoMetric;
+        return protoMetric;
     }
+
+    private static ProtoMetrics.AggregationTemporality GetTemporality(Metric metric) =>
+        metric.Temporality switch
+        {
+            AggregationTemporality.Cumulative => ProtoMetrics.AggregationTemporality.Cumulative,
+            AggregationTemporality.Delta => ProtoMetrics.AggregationTemporality.Delta,
+            _ => ProtoMetrics.AggregationTemporality.Unspecified,
+        };
 
     private static void ConvertGauge(Metric metric, ProtoMetrics.Metric protoMetric)
     {
@@ -141,8 +153,8 @@ internal sealed class OtlpFileMetricExporter : OtlpFileExporter<Metric>
     {
         var sum = new ProtoMetrics.Sum
         {
-            AggregationTemporality = ProtoMetrics.AggregationTemporality.Cumulative,
-            IsMonotonic = metric.MetricType.IsSum(),
+            AggregationTemporality = GetTemporality(metric),
+            IsMonotonic = metric.MetricType is MetricType.LongSum or MetricType.DoubleSum,
         };
 
         foreach (var metricPoint in metric.GetMetricPoints())
@@ -160,7 +172,7 @@ internal sealed class OtlpFileMetricExporter : OtlpFileExporter<Metric>
             }
 
             // Set value based on type
-            if (metric.MetricType == MetricType.LongSum)
+            if (metric.MetricType.IsLong())
             {
                 dataPoint.AsInt = metricPoint.GetSumLong();
             }
@@ -179,7 +191,7 @@ internal sealed class OtlpFileMetricExporter : OtlpFileExporter<Metric>
     {
         var histogram = new ProtoMetrics.Histogram
         {
-            AggregationTemporality = ProtoMetrics.AggregationTemporality.Cumulative,
+            AggregationTemporality = GetTemporality(metric),
         };
 
         foreach (var metricPoint in metric.GetMetricPoints())
@@ -227,7 +239,7 @@ internal sealed class OtlpFileMetricExporter : OtlpFileExporter<Metric>
         // ExponentialHistogram support is limited - use basic histogram data
         var exponentialHistogram = new ProtoMetrics.ExponentialHistogram
         {
-            AggregationTemporality = ProtoMetrics.AggregationTemporality.Cumulative,
+            AggregationTemporality = GetTemporality(metric),
         };
 
         foreach (var metricPoint in metric.GetMetricPoints())
