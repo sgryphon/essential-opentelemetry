@@ -29,7 +29,7 @@ public static class OtlpFileTracingExtensions
     /// <returns>The supplied instance of <see cref="TracerProviderBuilder"/> to chain the calls.</returns>
     public static TracerProviderBuilder AddOtlpFileExporter(
         this TracerProviderBuilder tracerProviderBuilder,
-        Action<OtlpFileOptions> configure
+        Action<OtlpFileOptions>? configure
     ) => AddOtlpFileExporter(tracerProviderBuilder, name: null, configure);
 
     /// <summary>

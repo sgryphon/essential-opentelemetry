@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Essential.OpenTelemetry;
+using Microsoft.Extensions.DependencyInjection;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -13,6 +14,86 @@ namespace Essential.OpenTelemetry.Exporter.OtlpFile.Tests;
 [Collection("OtlpFileTests")]
 public class OtlpFileMetricExporterTests(ITestContextAccessor tc)
 {
+    [Theory]
+    [InlineData("")]
+    [InlineData("shared")]
+    public void ReadersWithSameNameHaveIndependentSchedulesTest(string name)
+    {
+        // Arrange
+        var builder = Sdk.CreateMeterProviderBuilder();
+        builder.ConfigureServices(services =>
+            services.Configure<PeriodicExportingMetricReaderOptions>(
+                name,
+                options =>
+                {
+                    options.ExportIntervalMilliseconds = 60_000;
+                    options.ExportTimeoutMilliseconds = 2_000;
+                }
+            )
+        );
+        PeriodicExportingMetricReaderOptions? fast = null;
+        PeriodicExportingMetricReaderOptions? slow = null;
+        builder.AddOtlpFileExporter(
+            name,
+            null,
+            options =>
+            {
+                options.ExportIntervalMilliseconds = 5_000;
+                fast = options;
+            }
+        );
+        builder.AddOtlpFileExporter(
+            name,
+            null,
+            options =>
+            {
+                options.ExportTimeoutMilliseconds = 3_000;
+                slow = options;
+            }
+        );
+
+        // Act
+        using var provider = builder.Build();
+
+        // Assert: each reader inherits the setting it didn't override.
+        Assert.NotNull(fast);
+        Assert.Equal(5_000, fast.ExportIntervalMilliseconds);
+        Assert.Equal(2_000, fast.ExportTimeoutMilliseconds);
+        Assert.NotNull(slow);
+        Assert.Equal(60_000, slow.ExportIntervalMilliseconds);
+        Assert.Equal(3_000, slow.ExportTimeoutMilliseconds);
+    }
+
+    [Fact]
+    public async Task IntervalOnlyRegistrationCollectsPeriodicallyTest()
+    {
+        // Arrange
+        var collected = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        using var meter = new Meter(nameof(IntervalOnlyRegistrationCollectsPeriodicallyTest));
+        meter.CreateObservableGauge(
+            "observed",
+            () =>
+            {
+                collected.TrySetResult();
+                return 1;
+            }
+        );
+
+        // Act
+        using var provider = Sdk.CreateMeterProviderBuilder()
+            .AddMeter(meter.Name)
+            .ConfigureServices(services =>
+                services.Configure<OtlpFileOptions>(o => o.Console = new MockConsole())
+            )
+            .AddOtlpFileExporter(exportIntervalMilliseconds: 50)
+            .Build();
+
+        // Assert: collect without a flush, well before the default 60-second interval.
+        await collected.Task.WaitAsync(TimeSpan.FromSeconds(10), tc.Current.CancellationToken);
+    }
+
     [Fact]
     public void BasicMetricExportTest()
     {
