@@ -145,62 +145,64 @@ internal abstract class OtlpFileExporter<T> : BaseExporter<T>
     /// <returns>A protobuf KeyValue message.</returns>
     protected static ProtoCommon.KeyValue CreateKeyValue(string key, object? value)
     {
-        var keyValue = new ProtoCommon.KeyValue { Key = key, Value = new ProtoCommon.AnyValue() };
+        return new ProtoCommon.KeyValue { Key = key, Value = CreateAttributeValue(value) };
+    }
 
-        switch (value)
+    private static ProtoCommon.AnyValue CreateAttributeValue(object? value)
+    {
+        // Binary attributes have their own OTLP type. Distinguish byte[] from sbyte[],
+        // which the CLR also permits casting to byte[].
+        if (value is byte[] bytes && value.GetType() == typeof(byte[]))
         {
-            case null:
-                keyValue.Value.StringValue = string.Empty;
-                break;
-            case string s:
-                keyValue.Value.StringValue = s;
-                break;
-            case bool b:
-                keyValue.Value.BoolValue = b;
-                break;
-            case byte by:
-                keyValue.Value.IntValue = by;
-                break;
-            case sbyte sb:
-                keyValue.Value.IntValue = sb;
-                break;
-            case short sh:
-                keyValue.Value.IntValue = sh;
-                break;
-            case ushort us:
-                keyValue.Value.IntValue = us;
-                break;
-            case int i:
-                keyValue.Value.IntValue = i;
-                break;
-            case uint ui:
-                keyValue.Value.IntValue = (long)ui;
-                break;
-            case long l:
-                keyValue.Value.IntValue = l;
-                break;
-            case ulong ul:
-                // Use string for ulong to avoid overflow
-                keyValue.Value.StringValue = ul.ToString(CultureInfo.InvariantCulture);
-                break;
-            case float f:
-                keyValue.Value.DoubleValue = f;
-                break;
-            case double d:
-                keyValue.Value.DoubleValue = d;
-                break;
-            case decimal dec:
-                // Use string for decimal to preserve precision
-                keyValue.Value.StringValue = dec.ToString(CultureInfo.InvariantCulture);
-                break;
-            default:
-                // For other types, convert to string
-                keyValue.Value.StringValue = value.ToString() ?? string.Empty;
-                break;
+            return new ProtoCommon.AnyValue
+            {
+                BytesValue = Google.Protobuf.ByteString.CopyFrom(bytes),
+            };
         }
 
-        return keyValue;
+        if (
+            value is Array array
+            && array
+                is string[]
+                    or bool[]
+                    or sbyte[]
+                    or short[]
+                    or ushort[]
+                    or int[]
+                    or uint[]
+                    or long[]
+                    or ulong[]
+                    or float[]
+                    or double[]
+                    or decimal[]
+        )
+        {
+            var elements = new ProtoCommon.ArrayValue();
+            foreach (var element in array)
+            {
+                elements.Values.Add(CreateScalarValue(element));
+            }
+            return new ProtoCommon.AnyValue { ArrayValue = elements };
+        }
+
+        return CreateScalarValue(value);
     }
+
+    private static ProtoCommon.AnyValue CreateScalarValue(object? value) =>
+        value switch
+        {
+            bool b => new() { BoolValue = b },
+            byte or sbyte or short or ushort or int or uint or long => new()
+            {
+                IntValue = Convert.ToInt64(value, CultureInfo.InvariantCulture),
+            },
+            float f => new() { DoubleValue = f },
+            double d => new() { DoubleValue = d },
+            // Use strings to preserve the full range or precision.
+            ulong ul => new() { StringValue = ul.ToString(CultureInfo.InvariantCulture) },
+            decimal dec => new() { StringValue = dec.ToString(CultureInfo.InvariantCulture) },
+            _ => new() { StringValue = value?.ToString() ?? string.Empty },
+        };
 
     /// <summary>
     /// Converts a DateTimeOffset to Unix nanoseconds.
