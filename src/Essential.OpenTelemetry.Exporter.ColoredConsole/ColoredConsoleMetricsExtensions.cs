@@ -1,4 +1,5 @@
-﻿using Essential.OpenTelemetry.Exporter;
+﻿using System.Diagnostics.CodeAnalysis;
+using Essential.OpenTelemetry.Exporter;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using OpenTelemetry.Metrics;
@@ -10,20 +11,12 @@ public static class ColoredConsoleMetricsExtensions
     private const int DefaultExportIntervalMilliseconds = 60_000;
     private const int DefaultExportTimeoutMilliseconds = 30_000;
 
-    /// <summary>
-    /// Adds ColoredConsole exporter to the MeterProvider.
-    /// </summary>
-    /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
+    /// <summary>Adds the colored console exporter using default options.</summary>
+    /// <param name="builder">The meter provider builder.</param>
+    /// <returns>The supplied builder.</returns>
     public static MeterProviderBuilder AddColoredConsoleExporter(
         this MeterProviderBuilder builder
-    ) =>
-        AddColoredConsoleExporter(
-            builder,
-            name: null,
-            configureExporter: null,
-            configurePeriodicReader: null
-        );
+    ) => AddColoredConsoleExporter(builder, name: null, configure: null);
 
     /// <summary>
     /// Adds ColoredConsole exporter to the MeterProvider.
@@ -33,17 +26,8 @@ public static class ColoredConsoleMetricsExtensions
     /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
     public static MeterProviderBuilder AddColoredConsoleExporter(
         this MeterProviderBuilder builder,
-        Action<ColoredConsoleOptions> configure
-    ) => AddColoredConsoleExporter(builder, name: null, configure, configurePeriodicReader: null);
-
-    /// <summary>Adds the colored console exporter using the selected options.</summary>
-    /// <param name="builder">The meter provider builder.</param>
-    /// <param name="name">The options name, or null for default options.</param>
-    /// <returns>The supplied meter provider builder.</returns>
-    public static MeterProviderBuilder AddColoredConsoleExporter(
-        this MeterProviderBuilder builder,
-        string? name
-    ) => AddColoredConsoleExporter(builder, name, configure: null);
+        Action<ColoredConsoleOptions>? configure
+    ) => AddColoredConsoleExporter(builder, name: null, configure);
 
     /// <summary>
     /// Adds ColoredConsole exporter to the MeterProvider.
@@ -52,10 +36,15 @@ public static class ColoredConsoleMetricsExtensions
     /// <param name="name">Optional name which is used when retrieving options.</param>
     /// <param name="configure">Optional callback action for configuring <see cref="ColoredConsoleOptions"/>.</param>
     /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
+    [SuppressMessage(
+        "ApiDesign",
+        "RS0027",
+        Justification = "The longer reader configuration overload requires all arguments."
+    )]
     public static MeterProviderBuilder AddColoredConsoleExporter(
         this MeterProviderBuilder builder,
         string? name,
-        Action<ColoredConsoleOptions>? configure
+        Action<ColoredConsoleOptions>? configure = null
     ) => AddColoredConsoleExporter(builder, name, configure, configurePeriodicReader: null);
 
     /// <summary>Adds the colored console exporter with the specified interval.</summary>

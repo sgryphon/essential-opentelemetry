@@ -1,4 +1,5 @@
-﻿using Essential.OpenTelemetry.Exporter;
+﻿using System.Diagnostics.CodeAnalysis;
+using Essential.OpenTelemetry.Exporter;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using OpenTelemetry;
@@ -14,11 +15,9 @@ public static class OtlpFileMetricsExtensions
     private const int DefaultExportIntervalMilliseconds = 60_000;
     private const int DefaultExportTimeoutMilliseconds = 30_000;
 
-    /// <summary>
-    /// Adds OTLP File exporter to the MeterProvider.
-    /// </summary>
-    /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
+    /// <summary>Adds the OTLP file exporter using default options.</summary>
+    /// <param name="builder">The meter provider builder.</param>
+    /// <returns>The supplied builder.</returns>
     public static MeterProviderBuilder AddOtlpFileExporter(this MeterProviderBuilder builder) =>
         AddOtlpFileExporter(builder, name: null, configure: null);
 
@@ -38,23 +37,17 @@ public static class OtlpFileMetricsExtensions
     /// </summary>
     /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
     /// <param name="name">Optional name which is used when retrieving options.</param>
-    /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
-    public static MeterProviderBuilder AddOtlpFileExporter(
-        this MeterProviderBuilder builder,
-        string? name
-    ) => AddOtlpFileExporter(builder, name, configureExporter: null, configurePeriodicReader: null);
-
-    /// <summary>
-    /// Adds OTLP File exporter to the MeterProvider.
-    /// </summary>
-    /// <param name="builder"><see cref="MeterProviderBuilder"/> builder to use.</param>
-    /// <param name="name">Optional name which is used when retrieving options.</param>
     /// <param name="configure">Optional callback action for configuring <see cref="OtlpFileOptions"/>.</param>
     /// <returns>The instance of <see cref="MeterProviderBuilder"/> to chain the calls.</returns>
+    [SuppressMessage(
+        "ApiDesign",
+        "RS0027",
+        Justification = "The longer reader configuration overload requires all arguments."
+    )]
     public static MeterProviderBuilder AddOtlpFileExporter(
         this MeterProviderBuilder builder,
         string? name,
-        Action<OtlpFileOptions>? configure
+        Action<OtlpFileOptions>? configure = null
     ) => AddOtlpFileExporter(builder, name, configure, configurePeriodicReader: null);
 
     /// <summary>

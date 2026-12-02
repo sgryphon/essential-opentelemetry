@@ -12,11 +12,9 @@ namespace Essential.OpenTelemetry;
 /// </summary>
 public static class OtlpFileTracingExtensions
 {
-    /// <summary>
-    /// Adds OTLP File exporter with TracerProviderBuilder.
-    /// </summary>
-    /// <param name="tracerProviderBuilder"><see cref="TracerProviderBuilder"/>.</param>
-    /// <returns>The supplied instance of <see cref="TracerProviderBuilder"/> to chain the calls.</returns>
+    /// <summary>Adds the OTLP file exporter using default options.</summary>
+    /// <param name="tracerProviderBuilder">The tracer provider builder.</param>
+    /// <returns>The supplied builder.</returns>
     public static TracerProviderBuilder AddOtlpFileExporter(
         this TracerProviderBuilder tracerProviderBuilder
     ) => AddOtlpFileExporter(tracerProviderBuilder, name: null, configure: null);
@@ -37,23 +35,12 @@ public static class OtlpFileTracingExtensions
     /// </summary>
     /// <param name="tracerProviderBuilder"><see cref="TracerProviderBuilder"/>.</param>
     /// <param name="name">Optional name which is used when retrieving options.</param>
-    /// <returns>The supplied instance of <see cref="TracerProviderBuilder"/> to chain the calls.</returns>
-    public static TracerProviderBuilder AddOtlpFileExporter(
-        this TracerProviderBuilder tracerProviderBuilder,
-        string? name
-    ) => AddOtlpFileExporter(tracerProviderBuilder, name, configure: null);
-
-    /// <summary>
-    /// Adds OTLP File exporter with TracerProviderBuilder.
-    /// </summary>
-    /// <param name="tracerProviderBuilder"><see cref="TracerProviderBuilder"/>.</param>
-    /// <param name="name">Optional name which is used when retrieving options.</param>
     /// <param name="configure">Optional callback action for configuring <see cref="OtlpFileOptions"/>.</param>
     /// <returns>The supplied instance of <see cref="TracerProviderBuilder"/> to chain the calls.</returns>
     public static TracerProviderBuilder AddOtlpFileExporter(
         this TracerProviderBuilder tracerProviderBuilder,
         string? name,
-        Action<OtlpFileOptions>? configure
+        Action<OtlpFileOptions>? configure = null
     )
     {
         if (tracerProviderBuilder == null)
