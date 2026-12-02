@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.Metrics;
+using System.Globalization;
 using System.Text.Json;
 using Essential.OpenTelemetry;
 using OpenTelemetry;
@@ -172,6 +173,123 @@ public class OtlpFileMetricExporterTests(ITestContextAccessor tc)
             .ResourceMetrics.Single()
             .ScopeMetrics.Single()
             .Metrics.Single();
+
+    [Fact]
+    public void NonFiniteAndCultureIndependentNumbersTest()
+    {
+        // Arrange
+        var output = new MockConsole();
+        using var meter = new Meter(nameof(NonFiniteAndCultureIndependentNumbersTest));
+        using var provider = Sdk.CreateMeterProviderBuilder()
+            .AddMeter(meter.Name)
+            .AddOtlpFileExporter(options => options.Console = output)
+            .Build();
+        meter.CreateObservableGauge(
+            "ratio",
+            () =>
+                new Measurement<double>(
+                    double.NaN,
+                    new KeyValuePair<string, object?>("high", double.PositiveInfinity),
+                    new KeyValuePair<string, object?>("low", double.NegativeInfinity)
+                )
+        );
+        meter.CreateObservableGauge("offset", () => -42L);
+        var originalCulture = CultureInfo.CurrentCulture;
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        culture.NumberFormat.NegativeSign = "\u2212";
+
+        // Act
+        try
+        {
+            CultureInfo.CurrentCulture = culture;
+            provider.ForceFlush();
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+        }
+
+        // Assert: both JSONL records can be read by a protobuf JSON decoder.
+        var points = output
+            .Lines.Select(ParseMetric)
+            .ToDictionary(metric => metric.Name, metric => metric.Gauge.DataPoints.Single());
+        Assert.True(double.IsNaN(points["ratio"].AsDouble));
+        var tags = points["ratio"]
+            .Attributes.ToDictionary(tag => tag.Key, tag => tag.Value.DoubleValue);
+        Assert.Equal(double.PositiveInfinity, tags["high"]);
+        Assert.Equal(double.NegativeInfinity, tags["low"]);
+        Assert.Equal(-42L, points["offset"].AsInt);
+    }
+
+    [Fact]
+    public void OptionalHistogramZerosRoundTripTest()
+    {
+        // Arrange: the first point has recorded zeros; the second has no optional statistics.
+        var histogram = new ProtoMetrics.Histogram
+        {
+            DataPoints =
+            {
+                new ProtoMetrics.HistogramDataPoint
+                {
+                    Sum = 0,
+                    Min = 0,
+                    Max = 0,
+                },
+                new ProtoMetrics.HistogramDataPoint(),
+            },
+        };
+        var exponential = new ProtoMetrics.ExponentialHistogram
+        {
+            DataPoints =
+            {
+                new ProtoMetrics.ExponentialHistogramDataPoint
+                {
+                    Sum = 0,
+                    Min = 0,
+                    Max = 0,
+                },
+                new ProtoMetrics.ExponentialHistogramDataPoint(),
+            },
+        };
+        var scope = new ProtoMetrics.ScopeMetrics
+        {
+            Metrics =
+            {
+                new ProtoMetrics.Metric { Histogram = histogram },
+                new ProtoMetrics.Metric { ExponentialHistogram = exponential },
+            },
+        };
+        var data = new ProtoMetrics.MetricsData
+        {
+            ResourceMetrics = { new ProtoMetrics.ResourceMetrics { ScopeMetrics = { scope } } },
+        };
+        using var output = new MemoryStream();
+
+        // Act
+        OtlpJsonSerializer.SerializeMetricsData(data, output);
+
+        // Assert: inspect presence explicitly (a missing double also reads as zero).
+        output.Position = 0;
+        using var document = JsonDocument.Parse(output);
+        var metrics = document
+            .RootElement.GetProperty("resourceMetrics")[0]
+            .GetProperty("scopeMetrics")[0]
+            .GetProperty("metrics");
+        foreach (
+            var points in new[]
+            {
+                metrics[0].GetProperty("histogram").GetProperty("dataPoints"),
+                metrics[1].GetProperty("exponentialHistogram").GetProperty("dataPoints"),
+            }
+        )
+        {
+            foreach (var field in new[] { "sum", "min", "max" })
+            {
+                Assert.Equal(0d, points[0].GetProperty(field).GetDouble());
+                Assert.False(points[1].TryGetProperty(field, out _));
+            }
+        }
+    }
 
     [Fact]
     public void GaugeMetricExportTest()

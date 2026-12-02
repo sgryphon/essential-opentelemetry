@@ -269,7 +269,7 @@ internal static partial class OtlpJsonSerializer
                 );
                 break;
             case ProtoCommon.AnyValue.ValueOneofCase.DoubleValue:
-                writer.WriteNumber("doubleValue", anyValue.DoubleValue);
+                WriteDouble(writer, "doubleValue", anyValue.DoubleValue);
                 break;
             case ProtoCommon.AnyValue.ValueOneofCase.ArrayValue:
                 writer.WritePropertyName("arrayValue");
@@ -313,6 +313,25 @@ internal static partial class OtlpJsonSerializer
         }
 
         writer.WriteEndObject();
+    }
+
+    private static void WriteDouble(Utf8JsonWriter writer, string fieldName, double value)
+    {
+        writer.WritePropertyName(fieldName);
+        WriteDoubleValue(writer, value);
+    }
+
+    private static void WriteDoubleValue(Utf8JsonWriter writer, double value)
+    {
+        // ProtoJSON represents NaN, Infinity, and -Infinity as strings.
+        if (double.IsNaN(value) || double.IsInfinity(value))
+        {
+            writer.WriteStringValue(value.ToString(CultureInfo.InvariantCulture));
+        }
+        else
+        {
+            writer.WriteNumberValue(value);
+        }
     }
 
     private static string ByteStringToHexLower(ByteString bytes)
