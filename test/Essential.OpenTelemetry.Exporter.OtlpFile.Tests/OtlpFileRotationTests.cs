@@ -17,6 +17,61 @@ namespace Essential.OpenTelemetry.Exporter.OtlpFile.Tests;
 public class OtlpFileRotationTests
 {
     [Fact]
+    public void RealFileRotationWithSharedWriterTest()
+    {
+        // Arrange: two outputs address the same file, using different casing on Windows.
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(directory.FullName, "app.jsonl");
+            var alias = Path.Combine(
+                directory.FullName,
+                ".",
+                OperatingSystem.IsWindows() ? "APP.JSONL" : "app.jsonl"
+            );
+            var first = Encoding.UTF8.GetBytes("{\"id\":1}\n");
+            var second = Encoding.UTF8.GetBytes("{\"id\":2}\n");
+            using (
+                var output = new FileOtlpOutput(
+                    new OtlpFileOptions
+                    {
+                        Path = path,
+                        Rotation = new OtlpFileRotationOptions
+                        {
+                            MaxMegabytes = first.Length / (1024d * 1024d),
+                        },
+                    }
+                )
+            )
+            using (var shared = new FileOtlpOutput(new OtlpFileOptions { Path = alias }))
+            {
+                output.Write(first, 0, first.Length);
+                // A tailing collector keeps its read handle across the rename.
+                using var reader = File.Open(
+                    path,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete
+                );
+
+                // Act: use the other output to trigger rotation with the first output's settings.
+                shared.Write(second, 0, second.Length);
+
+                // Assert
+                using var text = new StreamReader(reader);
+                Assert.Equal("{\"id\":1}\n", text.ReadToEnd());
+            }
+            var backup = Assert.Single(directory.GetFiles("app-*-size.jsonl"));
+            Assert.Equal(first, File.ReadAllBytes(backup.FullName));
+            Assert.Equal(second, File.ReadAllBytes(path));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void RotationNullDoesNotRotateTest()
     {
         // Arrange
