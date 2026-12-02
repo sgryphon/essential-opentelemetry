@@ -94,7 +94,15 @@ Write-Host "Building version $version (Assembly $assemblyVersion, NuGet $nugetVe
 
 # Build solution
 Write-Verbose "Building solution..."
-dotnet build (Join-Path $PSScriptRoot Essential.OpenTelemetry.slnx) -c $Configuration
+$versionProperties = @(
+    "-p:Version=$nugetVersion"
+    "-p:PackageVersion=$nugetVersion"
+    "-p:AssemblyVersion=$assemblyVersion"
+    "-p:FileVersion=$fileVersion"
+    "-p:InformationalVersion=$version"
+    '-p:IncludeSourceRevisionInInformationalVersion=false'
+)
+dotnet build (Join-Path $PSScriptRoot Essential.OpenTelemetry.slnx) -c $Configuration @versionProperties
 if (!$?) { throw 'Build failed' }
 
 # Run tests (unless skipped)
@@ -119,10 +127,7 @@ if ($Project -eq "All" -or $Project -eq "ColoredConsole") {
     dotnet pack $projectPath `
         -c $Configuration `
         --no-build `
-        -p:AssemblyVersion=$assemblyVersion `
-        -p:FileVersion=$fileVersion `
-        -p:Version=$version `
-        -p:PackageVersion=$nugetVersion `
+        @versionProperties `
         --output $packDir
     if (!$?) { throw 'ColoredConsole pack failed' }
 }
@@ -135,10 +140,7 @@ if ($Project -eq "All" -or $Project -eq "OtlpFile") {
     dotnet pack $projectPath `
         -c $Configuration `
         --no-build `
-        -p:AssemblyVersion=$assemblyVersion `
-        -p:FileVersion=$fileVersion `
-        -p:Version=$version `
-        -p:PackageVersion=$nugetVersion `
+        @versionProperties `
         --output $packDir
     if (!$?) { throw 'OtlpFile pack failed' }
 }

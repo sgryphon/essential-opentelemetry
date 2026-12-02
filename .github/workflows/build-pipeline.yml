@@ -45,6 +45,10 @@ jobs:
       - name: Run tests with coverage
         run: dotnet test Essential.OpenTelemetry.slnx --no-build --configuration Release --verbosity normal --settings coverage.runsettings --results-directory ./coverage
 
+      - name: Verify packaged DLL and NuGet versions
+        shell: pwsh
+        run: ./test/Test-NugetVersions.ps1
+
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v5
         with:
