@@ -94,7 +94,12 @@ Write-Host "Building version $version (Assembly $assemblyVersion, NuGet $nugetVe
 
 # Build solution
 Write-Verbose "Building solution..."
-dotnet build (Join-Path $PSScriptRoot Essential.OpenTelemetry.slnx) -c $Configuration
+# The calculated version already includes the Git SHA.
+dotnet build (Join-Path $PSScriptRoot Essential.OpenTelemetry.slnx) -c $Configuration `
+    -p:AssemblyVersion=$assemblyVersion `
+    -p:FileVersion=$fileVersion `
+    -p:Version=$version `
+    -p:IncludeSourceRevisionInInformationalVersion=false
 if (!$?) { throw 'Build failed' }
 
 # Run tests (unless skipped)
@@ -119,9 +124,6 @@ if ($Project -eq "All" -or $Project -eq "ColoredConsole") {
     dotnet pack $projectPath `
         -c $Configuration `
         --no-build `
-        -p:AssemblyVersion=$assemblyVersion `
-        -p:FileVersion=$fileVersion `
-        -p:Version=$version `
         -p:PackageVersion=$nugetVersion `
         --output $packDir
     if (!$?) { throw 'ColoredConsole pack failed' }
@@ -135,9 +137,6 @@ if ($Project -eq "All" -or $Project -eq "OtlpFile") {
     dotnet pack $projectPath `
         -c $Configuration `
         --no-build `
-        -p:AssemblyVersion=$assemblyVersion `
-        -p:FileVersion=$fileVersion `
-        -p:Version=$version `
         -p:PackageVersion=$nugetVersion `
         --output $packDir
     if (!$?) { throw 'OtlpFile pack failed' }

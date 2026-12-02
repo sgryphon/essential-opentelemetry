@@ -8,6 +8,23 @@ on:
   workflow_dispatch:
 
 jobs:
+  windows-exporters:
+    name: Windows exporter tests (.NET 10)
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test writer sharing for paths with different casing
+        run: dotnet test test/Essential.OpenTelemetry.Exporter.OtlpFile.Tests -c Release -f net10.0 --filter FullyQualifiedName~RegistryPathCasingTest
+      - name: Test colored console output
+        run: dotnet test test/Essential.OpenTelemetry.Exporter.ColoredConsole.Tests -c Release -f net10.0
+
   build-and-test:
     name: Build and Test
     runs-on: ubuntu-latest
@@ -65,7 +82,11 @@ jobs:
           path: ./coverage-report/
 
       - name: Comment coverage summary on PR
-        if: github.event_name == 'pull_request' && always()
+        # Fork and Dependabot runs have read-only tokens; their coverage artifact is still available.
+        if: >-
+          always() && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
         uses: actions/github-script@v7
         with:
           script: |

@@ -1,10 +1,12 @@
 ﻿using System.Diagnostics.Metrics;
+using System.Globalization;
 using System.Text.Json;
 using Essential.OpenTelemetry;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using Xunit;
+using ProtoMetrics = OpenTelemetry.Proto.Metrics.V1;
 
 namespace Essential.OpenTelemetry.Exporter.OtlpFile.Tests;
 
@@ -102,6 +104,191 @@ public class OtlpFileMetricExporterTests(ITestContextAccessor tc)
 
         // Verify monotonic flag
         Assert.True(sum.GetProperty("isMonotonic").GetBoolean());
+    }
+
+    [Fact]
+    public void UpDownCounterExportTest()
+    {
+        // Arrange
+        var output = new MockConsole();
+        using var meter = new Meter(nameof(UpDownCounterExportTest));
+        using var provider = Sdk.CreateMeterProviderBuilder()
+            .AddMeter(meter.Name)
+            .AddOtlpFileExporter(options => options.Console = output)
+            .Build();
+
+        // Act
+        meter.CreateUpDownCounter<long>("active").Add(-4);
+        meter.CreateObservableUpDownCounter<double>("balance", () => -2.5);
+        provider.ForceFlush();
+
+        // Assert
+        var sums = output
+            .Lines.Select(ParseMetric)
+            .ToDictionary(metric => metric.Name, metric => metric.Sum);
+        Assert.False(sums["active"].IsMonotonic);
+        Assert.Equal(-4L, Assert.Single(sums["active"].DataPoints).AsInt);
+        Assert.False(sums["balance"].IsMonotonic);
+        Assert.Equal(-2.5, Assert.Single(sums["balance"].DataPoints).AsDouble);
+    }
+
+    [Theory]
+    [InlineData(MetricReaderTemporalityPreference.Cumulative)]
+    [InlineData(MetricReaderTemporalityPreference.Delta)]
+    public void ReaderTemporalityTest(MetricReaderTemporalityPreference preference)
+    {
+        // Arrange
+        var output = new MockConsole();
+        using var meter = new Meter(nameof(ReaderTemporalityTest));
+        var exporter = new OtlpFileMetricExporter(new OtlpFileOptions { Console = output });
+        using var provider = Sdk.CreateMeterProviderBuilder()
+            .AddMeter(meter.Name)
+            .AddView("exponential", new Base2ExponentialBucketHistogramConfiguration())
+            .AddReader(
+                new BaseExportingMetricReader(exporter) { TemporalityPreference = preference }
+            )
+            .Build();
+
+        // Act
+        meter.CreateCounter<int>("requests").Add(1);
+        meter.CreateHistogram<int>("duration").Record(7);
+        meter.CreateHistogram<int>("exponential").Record(5);
+        provider.ForceFlush();
+
+        // Assert
+        var metrics = output.Lines.Select(ParseMetric).ToDictionary(metric => metric.Name);
+        var expected =
+            preference == MetricReaderTemporalityPreference.Delta
+                ? ProtoMetrics.AggregationTemporality.Delta
+                : ProtoMetrics.AggregationTemporality.Cumulative;
+        Assert.True(metrics["requests"].Sum.IsMonotonic);
+        Assert.Equal(expected, metrics["requests"].Sum.AggregationTemporality);
+        Assert.Equal(expected, metrics["duration"].Histogram.AggregationTemporality);
+        Assert.Equal(expected, metrics["exponential"].ExponentialHistogram.AggregationTemporality);
+    }
+
+    private static ProtoMetrics.Metric ParseMetric(string line) =>
+        ProtoMetrics
+            .MetricsData.Parser.ParseJson(line)
+            .ResourceMetrics.Single()
+            .ScopeMetrics.Single()
+            .Metrics.Single();
+
+    [Fact]
+    public void NonFiniteAndCultureIndependentNumbersTest()
+    {
+        // Arrange
+        var output = new MockConsole();
+        using var meter = new Meter(nameof(NonFiniteAndCultureIndependentNumbersTest));
+        using var provider = Sdk.CreateMeterProviderBuilder()
+            .AddMeter(meter.Name)
+            .AddOtlpFileExporter(options => options.Console = output)
+            .Build();
+        meter.CreateObservableGauge(
+            "ratio",
+            () =>
+                new Measurement<double>(
+                    double.NaN,
+                    new KeyValuePair<string, object?>("high", double.PositiveInfinity),
+                    new KeyValuePair<string, object?>("low", double.NegativeInfinity)
+                )
+        );
+        meter.CreateObservableGauge("offset", () => -42L);
+        var originalCulture = CultureInfo.CurrentCulture;
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        culture.NumberFormat.NegativeSign = "\u2212";
+
+        // Act
+        try
+        {
+            CultureInfo.CurrentCulture = culture;
+            provider.ForceFlush();
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+        }
+
+        // Assert: both JSONL records can be read by a protobuf JSON decoder.
+        var points = output
+            .Lines.Select(ParseMetric)
+            .ToDictionary(metric => metric.Name, metric => metric.Gauge.DataPoints.Single());
+        Assert.True(double.IsNaN(points["ratio"].AsDouble));
+        var tags = points["ratio"]
+            .Attributes.ToDictionary(tag => tag.Key, tag => tag.Value.DoubleValue);
+        Assert.Equal(double.PositiveInfinity, tags["high"]);
+        Assert.Equal(double.NegativeInfinity, tags["low"]);
+        Assert.Equal(-42L, points["offset"].AsInt);
+    }
+
+    [Fact]
+    public void OptionalHistogramZerosRoundTripTest()
+    {
+        // Arrange: the first point has recorded zeros; the second has no optional statistics.
+        var histogram = new ProtoMetrics.Histogram
+        {
+            DataPoints =
+            {
+                new ProtoMetrics.HistogramDataPoint
+                {
+                    Sum = 0,
+                    Min = 0,
+                    Max = 0,
+                },
+                new ProtoMetrics.HistogramDataPoint(),
+            },
+        };
+        var exponential = new ProtoMetrics.ExponentialHistogram
+        {
+            DataPoints =
+            {
+                new ProtoMetrics.ExponentialHistogramDataPoint
+                {
+                    Sum = 0,
+                    Min = 0,
+                    Max = 0,
+                },
+                new ProtoMetrics.ExponentialHistogramDataPoint(),
+            },
+        };
+        var scope = new ProtoMetrics.ScopeMetrics
+        {
+            Metrics =
+            {
+                new ProtoMetrics.Metric { Histogram = histogram },
+                new ProtoMetrics.Metric { ExponentialHistogram = exponential },
+            },
+        };
+        var data = new ProtoMetrics.MetricsData
+        {
+            ResourceMetrics = { new ProtoMetrics.ResourceMetrics { ScopeMetrics = { scope } } },
+        };
+        using var output = new MemoryStream();
+
+        // Act
+        OtlpJsonSerializer.SerializeMetricsData(data, output);
+
+        // Assert: inspect presence explicitly (a missing double also reads as zero).
+        output.Position = 0;
+        using var document = JsonDocument.Parse(output);
+        var metrics = document
+            .RootElement.GetProperty("resourceMetrics")[0]
+            .GetProperty("scopeMetrics")[0]
+            .GetProperty("metrics");
+        foreach (
+            var points in new[]
+            {
+                metrics[0].GetProperty("histogram").GetProperty("dataPoints"),
+                metrics[1].GetProperty("exponentialHistogram").GetProperty("dataPoints"),
+            }
+        )
+        {
+            foreach (var field in new[] { "sum", "min", "max" })
+            {
+                Assert.Equal(0d, points[0].GetProperty(field).GetDouble());
+                Assert.False(points[1].TryGetProperty(field, out _));
+            }
+        }
     }
 
     [Fact]

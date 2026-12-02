@@ -127,6 +127,59 @@ public class OtlpFileActivityExporterTests
     }
 
     [Fact]
+    public void TraceArrayAttributesTest()
+    {
+        // Arrange
+        var output = new MockConsole();
+        using var source = new ActivitySource(nameof(TraceArrayAttributesTest));
+        using var provider = Sdk.CreateTracerProviderBuilder()
+            .AddSource(source.Name)
+            .AddOtlpFileExporter(options => options.Console = output)
+            .Build();
+
+        // Act
+        using (var span = source.StartActivity("arrays"))
+        {
+            span!.SetTag("headers", new[] { "first", "second" });
+            span.SetTag("counts", new[] { 10, -5 });
+            span.SetTag("flags", new[] { false, true });
+            span.SetTag("empty", Array.Empty<double>());
+            span.SetTag("binary", new byte[] { 0, 255 });
+            span.SetTag("signed", new sbyte[] { -1 });
+        }
+
+        // Assert
+        using var document = JsonDocument.Parse(Assert.Single(output.Lines));
+        var attributes = document
+            .RootElement.GetProperty("resourceSpans")[0]
+            .GetProperty("scopeSpans")[0]
+            .GetProperty("spans")[0]
+            .GetProperty("attributes")
+            .EnumerateArray()
+            .ToDictionary(
+                item => item.GetProperty("key").GetString()!,
+                item => item.GetProperty("value")
+            );
+        JsonElement.ArrayEnumerator Elements(string key) =>
+            attributes[key].GetProperty("arrayValue").GetProperty("values").EnumerateArray();
+        Assert.Equal(
+            new[] { "first", "second" },
+            Elements("headers").Select(e => e.GetProperty("stringValue").GetString())
+        );
+        Assert.Equal(
+            new[] { "10", "-5" },
+            Elements("counts").Select(e => e.GetProperty("intValue").GetString())
+        );
+        Assert.Equal(
+            new[] { false, true },
+            Elements("flags").Select(e => e.GetProperty("boolValue").GetBoolean())
+        );
+        Assert.Empty(attributes["empty"].GetProperty("arrayValue").EnumerateObject());
+        Assert.Equal("AP8=", attributes["binary"].GetProperty("bytesValue").GetString());
+        Assert.Equal("-1", Assert.Single(Elements("signed")).GetProperty("intValue").GetString());
+    }
+
+    [Fact]
     public void TraceWithSpanKindTest()
     {
         // Arrange

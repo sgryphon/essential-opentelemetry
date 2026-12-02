@@ -233,11 +233,10 @@ internal static partial class OtlpJsonSerializer
         switch (dataPoint.ValueCase)
         {
             case ProtoMetrics.NumberDataPoint.ValueOneofCase.AsDouble:
-                writer.WriteNumber("asDouble", dataPoint.AsDouble);
+                WriteOtlpDouble(writer, "asDouble", dataPoint.AsDouble);
                 break;
             case ProtoMetrics.NumberDataPoint.ValueOneofCase.AsInt:
-                // int64 → string in JSON per protobuf convention
-                writer.WriteString("asInt", dataPoint.AsInt.ToString());
+                WriteOtlpInt64(writer, "asInt", dataPoint.AsInt);
                 break;
         }
 
@@ -273,13 +272,12 @@ internal static partial class OtlpJsonSerializer
 
         if (dataPoint.Count != 0)
         {
-            // uint64 → string in JSON per protobuf convention
-            writer.WriteString("count", dataPoint.Count.ToString());
+            WriteOtlpUInt64(writer, "count", dataPoint.Count);
         }
 
-        if (dataPoint.Sum != 0)
+        if (dataPoint.HasSum)
         {
-            writer.WriteNumber("sum", dataPoint.Sum);
+            WriteOtlpDouble(writer, "sum", dataPoint.Sum);
         }
 
         if (dataPoint.BucketCounts.Count > 0)
@@ -287,8 +285,7 @@ internal static partial class OtlpJsonSerializer
             writer.WriteStartArray("bucketCounts");
             foreach (var count in dataPoint.BucketCounts)
             {
-                // uint64 → string in JSON per protobuf convention
-                writer.WriteStringValue(count.ToString());
+                WriteOtlpUInt64Value(writer, count);
             }
 
             writer.WriteEndArray();
@@ -299,7 +296,7 @@ internal static partial class OtlpJsonSerializer
             writer.WriteStartArray("explicitBounds");
             foreach (var bound in dataPoint.ExplicitBounds)
             {
-                writer.WriteNumberValue(bound);
+                WriteOtlpDoubleValue(writer, bound);
             }
 
             writer.WriteEndArray();
@@ -321,14 +318,14 @@ internal static partial class OtlpJsonSerializer
             writer.WriteNumber("flags", dataPoint.Flags);
         }
 
-        if (dataPoint.Min != 0)
+        if (dataPoint.HasMin)
         {
-            writer.WriteNumber("min", dataPoint.Min);
+            WriteOtlpDouble(writer, "min", dataPoint.Min);
         }
 
-        if (dataPoint.Max != 0)
+        if (dataPoint.HasMax)
         {
-            writer.WriteNumber("max", dataPoint.Max);
+            WriteOtlpDouble(writer, "max", dataPoint.Max);
         }
 
         writer.WriteEndObject();
@@ -347,13 +344,12 @@ internal static partial class OtlpJsonSerializer
 
         if (dataPoint.Count != 0)
         {
-            // uint64 → string in JSON per protobuf convention
-            writer.WriteString("count", dataPoint.Count.ToString());
+            WriteOtlpUInt64(writer, "count", dataPoint.Count);
         }
 
-        if (dataPoint.Sum != 0)
+        if (dataPoint.HasSum)
         {
-            writer.WriteNumber("sum", dataPoint.Sum);
+            WriteOtlpDouble(writer, "sum", dataPoint.Sum);
         }
 
         if (dataPoint.Scale != 0)
@@ -363,8 +359,7 @@ internal static partial class OtlpJsonSerializer
 
         if (dataPoint.ZeroCount != 0)
         {
-            // uint64 → string in JSON per protobuf convention
-            writer.WriteString("zeroCount", dataPoint.ZeroCount.ToString());
+            WriteOtlpUInt64(writer, "zeroCount", dataPoint.ZeroCount);
         }
 
         if (dataPoint.Positive != null && dataPoint.Positive.BucketCounts.Count > 0)
@@ -395,19 +390,19 @@ internal static partial class OtlpJsonSerializer
             writer.WriteEndArray();
         }
 
-        if (dataPoint.Min != 0)
+        if (dataPoint.HasMin)
         {
-            writer.WriteNumber("min", dataPoint.Min);
+            WriteOtlpDouble(writer, "min", dataPoint.Min);
         }
 
-        if (dataPoint.Max != 0)
+        if (dataPoint.HasMax)
         {
-            writer.WriteNumber("max", dataPoint.Max);
+            WriteOtlpDouble(writer, "max", dataPoint.Max);
         }
 
         if (dataPoint.ZeroThreshold != 0)
         {
-            writer.WriteNumber("zeroThreshold", dataPoint.ZeroThreshold);
+            WriteOtlpDouble(writer, "zeroThreshold", dataPoint.ZeroThreshold);
         }
 
         writer.WriteEndObject();
@@ -430,8 +425,7 @@ internal static partial class OtlpJsonSerializer
             writer.WriteStartArray("bucketCounts");
             foreach (var count in buckets.BucketCounts)
             {
-                // uint64 → string in JSON per protobuf convention
-                writer.WriteStringValue(count.ToString());
+                WriteOtlpUInt64Value(writer, count);
             }
 
             writer.WriteEndArray();
@@ -453,13 +447,12 @@ internal static partial class OtlpJsonSerializer
 
         if (dataPoint.Count != 0)
         {
-            // uint64 → string in JSON per protobuf convention
-            writer.WriteString("count", dataPoint.Count.ToString());
+            WriteOtlpUInt64(writer, "count", dataPoint.Count);
         }
 
         if (dataPoint.Sum != 0)
         {
-            writer.WriteNumber("sum", dataPoint.Sum);
+            WriteOtlpDouble(writer, "sum", dataPoint.Sum);
         }
 
         if (dataPoint.QuantileValues.Count > 0)
@@ -490,12 +483,12 @@ internal static partial class OtlpJsonSerializer
 
         if (valueAtQuantile.Quantile != 0)
         {
-            writer.WriteNumber("quantile", valueAtQuantile.Quantile);
+            WriteOtlpDouble(writer, "quantile", valueAtQuantile.Quantile);
         }
 
         if (valueAtQuantile.Value != 0)
         {
-            writer.WriteNumber("value", valueAtQuantile.Value);
+            WriteOtlpDouble(writer, "value", valueAtQuantile.Value);
         }
 
         writer.WriteEndObject();
@@ -522,11 +515,10 @@ internal static partial class OtlpJsonSerializer
         switch (exemplar.ValueCase)
         {
             case ProtoMetrics.Exemplar.ValueOneofCase.AsDouble:
-                writer.WriteNumber("asDouble", exemplar.AsDouble);
+                WriteOtlpDouble(writer, "asDouble", exemplar.AsDouble);
                 break;
             case ProtoMetrics.Exemplar.ValueOneofCase.AsInt:
-                // int64 → string in JSON per protobuf convention
-                writer.WriteString("asInt", exemplar.AsInt.ToString());
+                WriteOtlpInt64(writer, "asInt", exemplar.AsInt);
                 break;
         }
 

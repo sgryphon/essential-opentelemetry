@@ -12,6 +12,12 @@
   <Folder Name="/examples/OtlpFileCollector/">
     <Project Path="examples/OtlpFileCollector/Example.OtlpFile/Example.OtlpFile.csproj" />
   </Folder>
+  <Folder Name="/examples/SimpleOtlpFile/">
+    <Project Path="examples/SimpleOtlpFile/Example.SimpleOtlpFile.csproj" />
+  </Folder>
+  <Folder Name="/examples/SimpleOtlpStdout/">
+    <Project Path="examples/SimpleOtlpStdout/Example.SimpleOtlpStdout.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Essential.OpenTelemetry.Exporter.ColoredConsole/Essential.OpenTelemetry.Exporter.ColoredConsole.csproj" />
     <Project Path="src/Essential.OpenTelemetry.Exporter.OtlpFile/Essential.OpenTelemetry.Exporter.OtlpFile.csproj" />

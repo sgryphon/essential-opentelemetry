@@ -34,7 +34,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="" />
-    <None Include="..\..\LICENSE" Pack="true" PackagePath="" />
+    <None Include="..\..\COPYING.LESSER;..\..\COPYING" Pack="true" PackagePath="" />
     <None Include="..\..\docs\images\diagnostics-logo-64.png" Pack="true" PackagePath="" />
     <!-- Include PublicApiAnalyzers files in project view for easy editing in IDEs -->
     <None Include=".publicApi\**\PublicAPI.*.txt" Condition="'$(EnablePublicApi)' != 'false'" />

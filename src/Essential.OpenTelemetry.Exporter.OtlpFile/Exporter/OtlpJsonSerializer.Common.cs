@@ -187,7 +187,7 @@ internal static partial class OtlpJsonSerializer
     {
         if (timestampNano != 0)
         {
-            writer.WriteString(fieldName, timestampNano.ToString(CultureInfo.InvariantCulture));
+            WriteOtlpUInt64(writer, fieldName, timestampNano);
         }
     }
 
@@ -262,14 +262,10 @@ internal static partial class OtlpJsonSerializer
                 writer.WriteBoolean("boolValue", anyValue.BoolValue);
                 break;
             case ProtoCommon.AnyValue.ValueOneofCase.IntValue:
-                // int64 → string in JSON per protobuf convention
-                writer.WriteString(
-                    "intValue",
-                    anyValue.IntValue.ToString(CultureInfo.InvariantCulture)
-                );
+                WriteOtlpInt64(writer, "intValue", anyValue.IntValue);
                 break;
             case ProtoCommon.AnyValue.ValueOneofCase.DoubleValue:
-                writer.WriteNumber("doubleValue", anyValue.DoubleValue);
+                WriteOtlpDouble(writer, "doubleValue", anyValue.DoubleValue);
                 break;
             case ProtoCommon.AnyValue.ValueOneofCase.ArrayValue:
                 writer.WritePropertyName("arrayValue");
@@ -313,6 +309,38 @@ internal static partial class OtlpJsonSerializer
         }
 
         writer.WriteEndObject();
+    }
+
+    // ProtoJSON represents 64-bit integers as decimal strings.
+    private static void WriteOtlpInt64(Utf8JsonWriter writer, string fieldName, long value) =>
+        writer.WriteString(fieldName, value.ToString(CultureInfo.InvariantCulture));
+
+    private static void WriteOtlpUInt64(Utf8JsonWriter writer, string fieldName, ulong value)
+    {
+        writer.WritePropertyName(fieldName);
+        WriteOtlpUInt64Value(writer, value);
+    }
+
+    private static void WriteOtlpUInt64Value(Utf8JsonWriter writer, ulong value) =>
+        writer.WriteStringValue(value.ToString(CultureInfo.InvariantCulture));
+
+    private static void WriteOtlpDouble(Utf8JsonWriter writer, string fieldName, double value)
+    {
+        writer.WritePropertyName(fieldName);
+        WriteOtlpDoubleValue(writer, value);
+    }
+
+    private static void WriteOtlpDoubleValue(Utf8JsonWriter writer, double value)
+    {
+        // ProtoJSON represents NaN, Infinity, and -Infinity as strings.
+        if (double.IsNaN(value) || double.IsInfinity(value))
+        {
+            writer.WriteStringValue(value.ToString(CultureInfo.InvariantCulture));
+        }
+        else
+        {
+            writer.WriteNumberValue(value);
+        }
     }
 
     private static string ByteStringToHexLower(ByteString bytes)
