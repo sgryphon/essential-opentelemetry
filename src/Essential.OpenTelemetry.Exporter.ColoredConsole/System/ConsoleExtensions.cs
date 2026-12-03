@@ -5,27 +5,36 @@ internal static class ConsoleExtensions
     public static IConsole WriteColor(
         this IConsole console,
         string value,
-        ConsoleColor foreground,
-        ConsoleColor background
+        ConsoleColor? foreground,
+        ConsoleColor? background = null
     )
     {
-        var originalForeground = console.ForegroundColor;
-        var originalBackground = console.BackgroundColor;
+        ConsoleColor? originalForeground = foreground.HasValue ? console.ForegroundColor : null;
+        ConsoleColor? originalBackground = background.HasValue ? console.BackgroundColor : null;
         try
         {
-            console.ForegroundColor = foreground;
-            console.BackgroundColor = background;
+            if (foreground.HasValue)
+            {
+                console.ForegroundColor = foreground.Value;
+            }
+
+            if (background.HasValue)
+            {
+                console.BackgroundColor = background.Value;
+            }
+
             console.Write(value);
         }
         finally
         {
-            try
+            if (originalForeground.HasValue)
             {
-                console.ForegroundColor = originalForeground;
+                console.ForegroundColor = originalForeground.Value;
             }
-            finally
+
+            if (originalBackground.HasValue)
             {
-                console.BackgroundColor = originalBackground;
+                console.BackgroundColor = originalBackground.Value;
             }
         }
 

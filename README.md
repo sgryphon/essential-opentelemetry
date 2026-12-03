@@ -32,6 +32,8 @@ dotnet add package Essential.OpenTelemetry.Exporter.OtlpFile
 
 ### Colored Console exporter
 
+![Example Colored Console ASP.NET web project telemetry](docs/images/screen-example-web-console.png)
+
 1. Install the [ColoredConsole NuGet package](https://www.nuget.org/packages/Essential.OpenTelemetry.Exporter.ColoredConsole):
 
 ```powershell
@@ -62,6 +64,8 @@ Existing logging will then output using OpenTelemetry, and you can continue deve
 See the [Colored Console Exporter README](src/Essential.OpenTelemetry.Exporter.ColoredConsole/README.md) for ASP.NET Core tracing and metrics setup.
 
 ### OTLP File exporter
+
+![Example OTLP File logs JSONL output](docs/images/otel-example-otlp-file.png)
 
 1. Install the [OtlpFile NuGet package](https://www.nuget.org/packages/Essential.OpenTelemetry.Exporter.OtlpFile):
 

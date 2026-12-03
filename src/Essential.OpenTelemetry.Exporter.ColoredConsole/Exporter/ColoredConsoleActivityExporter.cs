@@ -15,12 +15,13 @@ namespace Essential.OpenTelemetry.Exporter;
 internal sealed class ColoredConsoleActivityExporter : ColoredConsoleExporter<Activity>
 {
     private const ConsoleColor SpanForeground = ConsoleColor.DarkCyan;
-    private const ConsoleColor SpanBackground = ConsoleColor.Black;
     private const string SpanText = "SPAN";
 
     private const ConsoleColor ErrorForeground = ConsoleColor.Black;
     private const ConsoleColor ErrorBackground = ConsoleColor.DarkRed;
     private const string ErrorText = "ERROR";
+
+    private const ConsoleColor CorrelationIdForeground = ConsoleColor.DarkGray;
 
     public ColoredConsoleActivityExporter(ColoredConsoleOptions options)
         : base(options) { }
@@ -49,32 +50,27 @@ internal sealed class ColoredConsoleActivityExporter : ColoredConsoleExporter<Ac
 
             var isError = activity.Status == ActivityStatusCode.Error;
 
-            // Build the first line details
-            var activityDetails = string.Empty;
-            activityDetails += $" [{activity.DisplayName}]";
+            var activityName = $" [{activity.DisplayName}]";
 
-            // Output trace ID & span ID
+            string? correlationIds = null;
             if (activity.TraceId != default)
             {
-                var traceIdHex = activity.TraceId.ToHexString();
-                activityDetails += $" {traceIdHex}";
+                correlationIds = $" {activity.TraceId.ToHexString()}";
 
                 if (activity.SpanId != default)
                 {
-                    activityDetails += $"-{activity.SpanId.ToHexString()}";
+                    correlationIds += $"-{activity.SpanId.ToHexString()}";
                 }
             }
 
-            // Duration (in milliseconds)
-            activityDetails += $" {activity.Duration.TotalMilliseconds:N0}ms";
+            var duration = $" {activity.Duration.TotalMilliseconds:N0}ms";
 
             lock (console.SyncRoot)
             {
                 // Output the line, starting with timestamp (if specified)
                 console.Write(timestamp);
 
-                // Write severity in color, then rest of the line in default color
-                console.WriteColor(SpanText, SpanForeground, SpanBackground);
+                console.WriteColor(SpanText, SpanForeground);
 
                 if (isError)
                 {
@@ -82,7 +78,14 @@ internal sealed class ColoredConsoleActivityExporter : ColoredConsoleExporter<Ac
                     console.WriteColor(ErrorText, ErrorForeground, ErrorBackground);
                 }
 
-                console.WriteLine(activityDetails);
+                console.Write(activityName);
+
+                if (correlationIds != null)
+                {
+                    console.WriteColor(correlationIds, CorrelationIdForeground);
+                }
+
+                console.WriteLine(duration);
             }
         }
 

@@ -13,7 +13,7 @@ public class ColoredConsoleActivityExporterTests(ITestContextAccessor tc)
     public async Task BasicActivityOutputTest()
     {
         // Arrange
-        var mockConsole = new MockConsole();
+        var mockConsole = new MockConsole { BackgroundColor = ConsoleColor.Blue };
         using var tracerProvider = Sdk.CreateTracerProviderBuilder()
             .AddSource("TestActivitySource")
             .ConfigureResource(res => res.AddService("console-test"))
@@ -38,10 +38,17 @@ public class ColoredConsoleActivityExporterTests(ITestContextAccessor tc)
         var output = mockConsole.GetOutput();
         global::System.Console.WriteLine("Output: {0}", output);
 
-        // Contains trace ID and span ID
-        Assert.Matches(@"^SPAN \[TestActivity\] [0-9a-f]{32}-[0-9a-f]{16}", output);
+        // The ID pair precedes the duration and uses the caller's background.
+        Assert.Matches(@"^SPAN \[TestActivity\] [0-9a-f]{32}-[0-9a-f]{16} \S+ms", output);
         Assert.NotNull(traceId);
         Assert.Contains(traceId, output, StringComparison.InvariantCulture);
+        var idWrite = Assert.Single(
+            mockConsole.Writes,
+            write => write.Foreground == ConsoleColor.DarkGray
+        );
+        Assert.Matches($"^ {traceId}-[0-9a-f]{{16}}$", idWrite.Text);
+        Assert.Equal(ConsoleColor.Blue, idWrite.Background);
+        Assert.Equal(MockConsole.DefaultForeground, mockConsole.Writes[^1].Foreground);
     }
 
     [Fact]
@@ -99,7 +106,7 @@ public class ColoredConsoleActivityExporterTests(ITestContextAccessor tc)
     public async Task ErrorActivityOutputTest()
     {
         // Arrange
-        var mockConsole = new MockConsole();
+        var mockConsole = new MockConsole { BackgroundColor = ConsoleColor.Blue };
         var tracerProvider = Sdk.CreateTracerProviderBuilder()
             .AddSource("TestActivitySource")
             .ConfigureResource(res => res.AddService("console-test"))
@@ -129,5 +136,7 @@ public class ColoredConsoleActivityExporterTests(ITestContextAccessor tc)
 
         // Contains ERROR indicator
         Assert.Matches(@"^SPAN ERROR", output);
+        Assert.Contains(("SPAN", ConsoleColor.DarkCyan, ConsoleColor.Blue), mockConsole.Writes);
+        Assert.Contains(("ERROR", ConsoleColor.Black, ConsoleColor.DarkRed), mockConsole.Writes);
     }
 }

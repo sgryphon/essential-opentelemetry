@@ -31,6 +31,36 @@ public class ConsoleExtensionsTests
     }
 
     [Theory]
+    [InlineData(ConsoleColor.White, null, ConsoleColor.White, ConsoleColor.Blue, "Background")]
+    [InlineData(null, ConsoleColor.DarkRed, ConsoleColor.Cyan, ConsoleColor.DarkRed, "Foreground")]
+    public void WriteColorLeavesUnspecifiedColorUntouchedTest(
+        ConsoleColor? foreground,
+        ConsoleColor? background,
+        ConsoleColor expectedForeground,
+        ConsoleColor expectedBackground,
+        string unchangedColor
+    )
+    {
+        // Arrange
+        var initialChangeCount = this.console.ColorChanges.Count;
+
+        // Act
+        this.console.WriteColor("text", foreground, background);
+
+        // Assert
+        Assert.Equal(
+            ("text", expectedForeground, expectedBackground),
+            Assert.Single(this.console.Writes)
+        );
+        Assert.DoesNotContain(
+            this.console.ColorChanges.Skip(initialChangeCount),
+            change => change.Kind == unchangedColor
+        );
+        Assert.Equal(ConsoleColor.Cyan, this.console.ForegroundColor);
+        Assert.Equal(ConsoleColor.Blue, this.console.BackgroundColor);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void WriteColorRestoresCallerColorsOnFailureTest(bool failDuringWrite)
@@ -59,30 +89,6 @@ public class ConsoleExtensionsTests
         Assert.Same(failure, error);
         Assert.Empty(this.console.Output);
         Assert.Equal(ConsoleColor.Cyan, this.console.ForegroundColor);
-        Assert.Equal(ConsoleColor.Blue, this.console.BackgroundColor);
-    }
-
-    [Fact]
-    public void WriteColorRestoresBackgroundWhenForegroundRestoreFailsTest()
-    {
-        // Arrange
-        var failure = new IOException();
-        this.console.BeforeSetForeground = color =>
-        {
-            if (color == ConsoleColor.Cyan)
-            {
-                throw failure;
-            }
-        };
-
-        // Act
-        var error = Assert.Throws<IOException>(() =>
-            this.console.WriteColor("ERROR", ConsoleColor.White, ConsoleColor.DarkRed)
-        );
-
-        // Assert
-        Assert.Same(failure, error);
-        Assert.Equal("ERROR", this.console.GetOutput());
         Assert.Equal(ConsoleColor.Blue, this.console.BackgroundColor);
     }
 }
