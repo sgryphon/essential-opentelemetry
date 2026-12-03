@@ -1,11 +1,14 @@
 ﻿using System;
+using System.Diagnostics;
 using Essential.OpenTelemetry;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
+using var startupSource = new ActivitySource("WebConsole");
 var builder = WebApplication.CreateBuilder(args);
 
 // Clear default logging
@@ -21,7 +24,10 @@ builder
     .WithTracing(tracing =>
     {
         // ASP.NET Core instrumentation creates spans for HTTP requests
-        tracing.AddAspNetCoreInstrumentation().AddColoredConsoleExporter();
+        tracing
+            .AddAspNetCoreInstrumentation()
+            .AddSource(startupSource.Name)
+            .AddColoredConsoleExporter();
     })
     .WithMetrics(metrics =>
     {
@@ -41,4 +47,26 @@ var app = builder.Build();
 
 app.MapGet("/", () => "Hello World!");
 
-app.Run();
+await app.StartAsync();
+
+using (var checks = startupSource.StartActivity("Startup checks"))
+{
+    app.Logger.CacheEndpointMissing();
+    app.Logger.EmailApiKeyMissing();
+}
+
+await app.WaitForShutdownAsync();
+
+// Source-generated log methods
+internal static partial class LoggerExtensions
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        EventId = 4001,
+        Message = "No cache endpoint configured"
+    )]
+    public static partial void CacheEndpointMissing(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, EventId = 5001, Message = "Missing email API key")]
+    public static partial void EmailApiKeyMissing(this ILogger logger);
+}
