@@ -82,7 +82,7 @@ public class CompactLogRecordFormatterTests
 
         // Assert
         Assert.Equal($"INFO: Test log message: 42{Environment.NewLine}", mockConsole.GetOutput());
-        Assert.Contains(("INFO", ConsoleColor.DarkGreen, ConsoleColor.Black), mockConsole.Writes);
+        Assert.Contains(("INFO", ConsoleColor.DarkGreen, ConsoleColor.Blue), mockConsole.Writes);
         Assert.Contains(
             ("Test log message: 42", ConsoleColor.Cyan, ConsoleColor.Blue),
             mockConsole.Writes
@@ -118,21 +118,22 @@ public class CompactLogRecordFormatterTests
     }
 
     [Theory]
-    [InlineData(LogLevel.Trace, "Event1", "Trace message", "TRACE")]
-    [InlineData(LogLevel.Debug, "Event2", "Debug message", "DEBUG")]
-    [InlineData(LogLevel.Information, "Event10", "Info message", "INFO")]
-    [InlineData(LogLevel.Warning, "Event100", "Warning message", "WARN")]
-    [InlineData(LogLevel.Error, "Event500", "Error message", "ERROR")]
-    [InlineData(LogLevel.Critical, "Event999", "Critical message", "FATAL")]
+    [InlineData(LogLevel.Trace, "Event1", "Trace message", "TRACE", ConsoleColor.Blue)]
+    [InlineData(LogLevel.Debug, "Event2", "Debug message", "DEBUG", ConsoleColor.Blue)]
+    [InlineData(LogLevel.Information, "Event10", "Info message", "INFO", ConsoleColor.Blue)]
+    [InlineData(LogLevel.Warning, "Event100", "Warning message", "WARN", ConsoleColor.Blue)]
+    [InlineData(LogLevel.Error, "Event500", "Error message", "ERROR", ConsoleColor.DarkRed)]
+    [InlineData(LogLevel.Critical, "Event999", "Critical message", "FATAL", ConsoleColor.DarkRed)]
     public void LogLevelAndFormatTheoryTest(
         LogLevel logLevel,
         string? eventName,
         string message,
-        string expectedSeverity
+        string expectedSeverity,
+        ConsoleColor expectedBackground
     )
     {
         // Arrange
-        var mockConsole = new MockConsole();
+        var mockConsole = new MockConsole { BackgroundColor = ConsoleColor.Blue };
         using var loggerFactory = LoggerFactory.Create(logging =>
             logging
                 .SetMinimumLevel(LogLevel.Trace)
@@ -163,6 +164,10 @@ public class CompactLogRecordFormatterTests
             StringComparison.InvariantCulture
         );
         Assert.Contains($"{message}", output, StringComparison.InvariantCulture);
+        Assert.Contains(
+            mockConsole.Writes,
+            write => write.Text == expectedSeverity && write.Background == expectedBackground
+        );
     }
 
     [Fact]

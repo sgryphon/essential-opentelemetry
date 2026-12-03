@@ -106,7 +106,7 @@ public class ColoredConsoleActivityExporterTests(ITestContextAccessor tc)
     public async Task ErrorActivityOutputTest()
     {
         // Arrange
-        var mockConsole = new MockConsole();
+        var mockConsole = new MockConsole { BackgroundColor = ConsoleColor.Blue };
         var tracerProvider = Sdk.CreateTracerProviderBuilder()
             .AddSource("TestActivitySource")
             .ConfigureResource(res => res.AddService("console-test"))
@@ -136,5 +136,7 @@ public class ColoredConsoleActivityExporterTests(ITestContextAccessor tc)
 
         // Contains ERROR indicator
         Assert.Matches(@"^SPAN ERROR", output);
+        Assert.Contains(("SPAN", ConsoleColor.DarkCyan, ConsoleColor.Blue), mockConsole.Writes);
+        Assert.Contains(("ERROR", ConsoleColor.Black, ConsoleColor.DarkRed), mockConsole.Writes);
     }
 }

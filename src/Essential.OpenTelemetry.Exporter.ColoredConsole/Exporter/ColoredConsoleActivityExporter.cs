@@ -15,7 +15,6 @@ namespace Essential.OpenTelemetry.Exporter;
 internal sealed class ColoredConsoleActivityExporter : ColoredConsoleExporter<Activity>
 {
     private const ConsoleColor SpanForeground = ConsoleColor.DarkCyan;
-    private const ConsoleColor SpanBackground = ConsoleColor.Black;
     private const string SpanText = "SPAN";
 
     private const ConsoleColor ErrorForeground = ConsoleColor.Black;
@@ -71,7 +70,7 @@ internal sealed class ColoredConsoleActivityExporter : ColoredConsoleExporter<Ac
                 // Output the line, starting with timestamp (if specified)
                 console.Write(timestamp);
 
-                console.WriteColor(SpanText, SpanForeground, SpanBackground);
+                console.WriteColor(SpanText, SpanForeground);
 
                 if (isError)
                 {

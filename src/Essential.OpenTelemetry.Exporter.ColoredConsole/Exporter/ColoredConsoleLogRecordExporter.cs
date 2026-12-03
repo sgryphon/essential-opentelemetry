@@ -169,7 +169,7 @@ internal sealed class ColoredConsoleLogRecordExporter : ColoredConsoleExporter<L
         return "NONE";
     }
 
-    private static (ConsoleColor Foreground, ConsoleColor Background) GetSeverityColors(
+    private static (ConsoleColor Foreground, ConsoleColor? Background) GetSeverityColors(
         string severity
     )
     {
@@ -177,17 +177,17 @@ internal sealed class ColoredConsoleLogRecordExporter : ColoredConsoleExporter<L
         {
             case "TRACE":
             case "DEBUG":
-                return (ConsoleColor.Gray, ConsoleColor.Black);
+                return (ConsoleColor.Gray, null);
             case "INFO":
-                return (ConsoleColor.DarkGreen, ConsoleColor.Black);
+                return (ConsoleColor.DarkGreen, null);
             case "WARN":
-                return (ConsoleColor.Yellow, ConsoleColor.Black);
+                return (ConsoleColor.Yellow, null);
             case "ERROR":
                 return (ConsoleColor.Black, ConsoleColor.DarkRed);
             case "FATAL":
                 return (ConsoleColor.White, ConsoleColor.DarkRed);
             default:
-                return (ConsoleColor.Gray, ConsoleColor.Black);
+                return (ConsoleColor.Gray, null);
         }
     }
 }

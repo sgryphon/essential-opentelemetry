@@ -15,7 +15,6 @@ namespace Essential.OpenTelemetry.Exporter;
 internal sealed class ColoredConsoleMetricExporter : ColoredConsoleExporter<Metric>
 {
     private const ConsoleColor MetricForeground = ConsoleColor.DarkBlue;
-    private const ConsoleColor MetricBackground = ConsoleColor.Black;
     private const string MetricText = "METRIC";
 
     public ColoredConsoleMetricExporter(ColoredConsoleOptions options)
@@ -103,7 +102,7 @@ internal sealed class ColoredConsoleMetricExporter : ColoredConsoleExporter<Metr
                 lock (console.SyncRoot)
                 {
                     console.Write(timestamp);
-                    console.WriteColor(MetricText, MetricForeground, MetricBackground);
+                    console.WriteColor(MetricText, MetricForeground);
                     console.WriteLine(metricDetails);
                 }
             }

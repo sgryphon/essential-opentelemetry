@@ -246,7 +246,8 @@ public class ColoredConsoleMetricExporterTests(ITestContextAccessor tc)
     public async Task ColorChangeTest()
     {
         // Arrange
-        var mockConsole = new MockConsole();
+        var mockConsole = new MockConsole { BackgroundColor = ConsoleColor.Blue };
+        var initialChangeCount = mockConsole.ColorChanges.Count;
 
         using var meter = new Meter("TestMeter");
 
@@ -271,13 +272,14 @@ public class ColoredConsoleMetricExporterTests(ITestContextAccessor tc)
         await Task.Delay(150, tc.Current.CancellationToken);
 
         // Assert
-        var output = mockConsole.GetOutput();
-
-        // Verify color changes: fg and bg for metric text, then restore both
-        Assert.True(mockConsole.ColorChanges.Count >= 4);
-        Assert.Equal(("Foreground", ConsoleColor.DarkBlue), mockConsole.ColorChanges[0]); // Metric fg
-        Assert.Equal(("Background", ConsoleColor.Black), mockConsole.ColorChanges[1]); // Metric bg
-        Assert.Equal(("Foreground", MockConsole.DefaultForeground), mockConsole.ColorChanges[2]); // Restore fg
-        Assert.Equal(("Background", MockConsole.DefaultBackground), mockConsole.ColorChanges[3]); // Restore bg
+        Assert.Contains(("METRIC", ConsoleColor.DarkBlue, ConsoleColor.Blue), mockConsole.Writes);
+        Assert.Equal(
+            ("Foreground", ConsoleColor.DarkBlue),
+            mockConsole.ColorChanges[initialChangeCount]
+        );
+        Assert.Equal(
+            ("Foreground", MockConsole.DefaultForeground),
+            mockConsole.ColorChanges[initialChangeCount + 1]
+        );
     }
 }
