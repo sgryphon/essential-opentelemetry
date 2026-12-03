@@ -15,6 +15,8 @@ namespace Essential.OpenTelemetry.Exporter;
 /// </remarks>
 internal sealed class ColoredConsoleLogRecordExporter : ColoredConsoleExporter<LogRecord>
 {
+    private const ConsoleColor CorrelationIdForeground = ConsoleColor.DarkGray;
+
     private static readonly string ExceptionIndent = new string(' ', 2);
     private static readonly char[] ExceptionSplitChars = new[] { '\r', '\n' };
     private static readonly PropertyInfo? SeverityProperty = typeof(LogRecord).GetProperty(
@@ -49,28 +51,26 @@ internal sealed class ColoredConsoleLogRecordExporter : ColoredConsoleExporter<L
             // Get the severity
             var severity = GetSeverityString(logRecord);
 
-            // Build the details
-            var logDetails = string.Empty;
+            var eventDetails = string.Empty;
 
             // If this is an Event, then include the Event name (or numeric reference)
             if (!string.IsNullOrEmpty(logRecord.EventId.Name))
             {
-                logDetails += $" [{logRecord.EventId.Name}]";
+                eventDetails = $" [{logRecord.EventId.Name}]";
             }
             else if (logRecord.EventId.Id != 0)
             {
-                logDetails += $" [{logRecord.EventId.Id}]";
+                eventDetails = $" [{logRecord.EventId.Id}]";
             }
 
-            // Output trace ID & span ID
+            string? correlationIds = null;
             if (logRecord.TraceId != default)
             {
-                var traceIdHex = logRecord.TraceId.ToHexString();
-                logDetails += $" {traceIdHex}";
+                correlationIds = $" {logRecord.TraceId.ToHexString()}";
 
                 if (logRecord.SpanId != default)
                 {
-                    logDetails += $"-{logRecord.SpanId.ToHexString()}";
+                    correlationIds += $"-{logRecord.SpanId.ToHexString()}";
                 }
             }
 
@@ -95,11 +95,15 @@ internal sealed class ColoredConsoleLogRecordExporter : ColoredConsoleExporter<L
                 // Output the line, starting with timestamp (if specified)
                 console.Write(timestamp);
 
-                // Write severity in color, then rest of the line in default color
                 var severityColors = GetSeverityColors(severity);
                 console.WriteColor(severity, severityColors.Foreground, severityColors.Background);
 
-                console.Write(logDetails);
+                console.Write(eventDetails);
+
+                if (correlationIds != null)
+                {
+                    console.WriteColor(correlationIds, CorrelationIdForeground);
+                }
 
                 if (!string.IsNullOrWhiteSpace(message))
                 {

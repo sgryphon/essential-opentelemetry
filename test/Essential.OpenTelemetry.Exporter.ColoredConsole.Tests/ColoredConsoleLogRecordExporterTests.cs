@@ -325,7 +325,7 @@ public class CompactLogRecordFormatterTests
     public void ActivityContextOutputTest()
     {
         // Arrange
-        var mockConsole = new MockConsole();
+        var mockConsole = new MockConsole { BackgroundColor = ConsoleColor.Blue };
         using var listener = new ActivityListener
         {
             ShouldListenTo = _ => true,
@@ -357,11 +357,25 @@ public class CompactLogRecordFormatterTests
         var output = mockConsole.GetOutput();
         Console.WriteLine("Output: {0}", output);
 
-        // Contains trace ID and span ID
-        Assert.Matches(@"^INFO \[TestLog\] [0-9a-f]{32}-[0-9a-f]{16}", output);
+        // The ID pair keeps its place in the header and uses the caller's background.
+        Assert.NotNull(activity);
+        var correlationIds = $" {activity.TraceId.ToHexString()}-{activity.SpanId.ToHexString()}";
+        Assert.StartsWith($"INFO [TestLog]{correlationIds}: ", output, StringComparison.Ordinal);
+        Assert.Contains(
+            (correlationIds, ConsoleColor.DarkGray, ConsoleColor.Blue),
+            mockConsole.Writes
+        );
 
         // Contains the activity message
         Assert.Matches(@"Message: Activity 00-[0-9a-f]{32}-[0-9a-f]{16}-00 started", output);
+        Assert.Contains(
+            (
+                $"Message: Activity {activity.Id} started",
+                MockConsole.DefaultForeground,
+                ConsoleColor.Blue
+            ),
+            mockConsole.Writes
+        );
     }
 
     [Fact]
