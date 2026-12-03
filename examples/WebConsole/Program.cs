@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using Essential.OpenTelemetry;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,6 +52,7 @@ await app.StartAsync();
 
 using (var checks = startupSource.StartActivity("Startup checks"))
 {
+    await Task.Delay(500);
     app.Logger.CacheEndpointMissing();
     app.Logger.EmailApiKeyMissing();
 }
@@ -67,6 +69,10 @@ internal static partial class LoggerExtensions
     )]
     public static partial void CacheEndpointMissing(this ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Error, EventId = 5001, Message = "Missing email API key")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        EventId = 5001,
+        Message = "Missing email API key; email sending will be disabled"
+    )]
     public static partial void EmailApiKeyMissing(this ILogger logger);
 }
