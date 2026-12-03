@@ -25,12 +25,17 @@ internal sealed class MockConsole : IConsole
     /// </summary>
     public IReadOnlyList<(string Kind, ConsoleColor Color)> ColorChanges => this.colorChanges;
 
+    internal Action<ConsoleColor>? BeforeSetForeground { get; set; }
+    internal Action<ConsoleColor>? BeforeSetBackground { get; set; }
+    internal Action? BeforeWrite { get; set; }
+
     /// <inheritdoc/>
     public ConsoleColor ForegroundColor
     {
         get => this.foregroundColor;
         set
         {
+            this.BeforeSetForeground?.Invoke(value);
             this.foregroundColor = value;
             this.colorChanges.Add(("Foreground", value));
         }
@@ -42,6 +47,7 @@ internal sealed class MockConsole : IConsole
         get => this.backgroundColor;
         set
         {
+            this.BeforeSetBackground?.Invoke(value);
             this.backgroundColor = value;
             this.colorChanges.Add(("Background", value));
         }
@@ -59,6 +65,7 @@ internal sealed class MockConsole : IConsole
     /// <inheritdoc/>
     public void Write(string value)
     {
+        this.BeforeWrite?.Invoke();
         this.output.Add(value);
     }
 
