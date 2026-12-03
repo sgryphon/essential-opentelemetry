@@ -11,11 +11,24 @@ internal static class ConsoleExtensions
     {
         var originalForeground = console.ForegroundColor;
         var originalBackground = console.BackgroundColor;
-        console.ForegroundColor = foreground;
-        console.BackgroundColor = background;
-        console.Write(value);
-        console.ForegroundColor = originalForeground;
-        console.BackgroundColor = originalBackground;
+        try
+        {
+            console.ForegroundColor = foreground;
+            console.BackgroundColor = background;
+            console.Write(value);
+        }
+        finally
+        {
+            try
+            {
+                console.ForegroundColor = originalForeground;
+            }
+            finally
+            {
+                console.BackgroundColor = originalBackground;
+            }
+        }
+
         return console;
     }
 }

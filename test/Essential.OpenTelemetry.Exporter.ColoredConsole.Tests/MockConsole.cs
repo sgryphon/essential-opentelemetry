@@ -12,6 +12,8 @@ internal sealed class MockConsole : IConsole
 
     private readonly List<string> output = new();
     private readonly List<(string Kind, ConsoleColor Color)> colorChanges = new();
+    private readonly List<(string Text, ConsoleColor Foreground, ConsoleColor Background)> writes =
+        new();
     private ConsoleColor foregroundColor = DefaultForeground;
     private ConsoleColor backgroundColor = DefaultBackground;
 
@@ -25,12 +27,23 @@ internal sealed class MockConsole : IConsole
     /// </summary>
     public IReadOnlyList<(string Kind, ConsoleColor Color)> ColorChanges => this.colorChanges;
 
+    /// <summary>
+    /// Gets the text and active colors for each write.
+    /// </summary>
+    public IReadOnlyList<(string Text, ConsoleColor Foreground, ConsoleColor Background)> Writes =>
+        this.writes;
+
+    internal Action<ConsoleColor>? BeforeSetForeground { get; set; }
+    internal Action<ConsoleColor>? BeforeSetBackground { get; set; }
+    internal Action? BeforeWrite { get; set; }
+
     /// <inheritdoc/>
     public ConsoleColor ForegroundColor
     {
         get => this.foregroundColor;
         set
         {
+            this.BeforeSetForeground?.Invoke(value);
             this.foregroundColor = value;
             this.colorChanges.Add(("Foreground", value));
         }
@@ -42,6 +55,7 @@ internal sealed class MockConsole : IConsole
         get => this.backgroundColor;
         set
         {
+            this.BeforeSetBackground?.Invoke(value);
             this.backgroundColor = value;
             this.colorChanges.Add(("Background", value));
         }
@@ -59,13 +73,20 @@ internal sealed class MockConsole : IConsole
     /// <inheritdoc/>
     public void Write(string value)
     {
-        this.output.Add(value);
+        this.BeforeWrite?.Invoke();
+        this.RecordWrite(value);
     }
 
     /// <inheritdoc/>
     public void WriteLine(string value)
     {
-        this.output.Add(value + Environment.NewLine);
+        this.RecordWrite(value + Environment.NewLine);
+    }
+
+    private void RecordWrite(string value)
+    {
+        this.output.Add(value);
+        this.writes.Add((value, this.foregroundColor, this.backgroundColor));
     }
 
     /// <summary>
