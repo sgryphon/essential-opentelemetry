@@ -54,15 +54,20 @@ public class CompactLogRecordFormatterTests
     }
 
     [Fact]
-    public void SeverityColourChangeTest()
+    public void MessageBodyUsesCallerColoursTest()
     {
         // Arrange
-        var mockConsole = new MockConsole();
+        var mockConsole = new MockConsole
+        {
+            ForegroundColor = ConsoleColor.Cyan,
+            BackgroundColor = ConsoleColor.Blue,
+        };
         using var loggerFactory = LoggerFactory.Create(logging =>
             logging.AddOpenTelemetry(options =>
             {
                 options.AddColoredConsoleExporter(configure =>
                 {
+                    configure.TimestampFormat = string.Empty;
                     configure.Console = mockConsole;
                 });
             })
@@ -76,24 +81,12 @@ public class CompactLogRecordFormatterTests
 #pragma warning restore CA1848
 
         // Assert
-        var output = mockConsole.GetOutput();
-
-        // First line should NOT contain trace ID when no activity is present
-        Assert.Matches(@"^\d\d:\d\d:\d\d INFO", output);
-        Assert.Contains($"Test log message: 42", output, StringComparison.InvariantCulture);
-
-        // Verify color changes: fg and bg for severity, then restore both
-        Assert.Equal(8, mockConsole.ColorChanges.Count);
-        Assert.Equal(("Foreground", ConsoleColor.DarkGreen), mockConsole.ColorChanges[0]); // Severity fg
-        Assert.Equal(("Background", ConsoleColor.Black), mockConsole.ColorChanges[1]); // Severity bg
-        Assert.Equal(("Foreground", MockConsole.DefaultForeground), mockConsole.ColorChanges[2]); // Restore fg
-        Assert.Equal(("Background", MockConsole.DefaultBackground), mockConsole.ColorChanges[3]); // Restore bg
-
-        // Then change colour to white for message body
-        Assert.Equal(("Foreground", ConsoleColor.White), mockConsole.ColorChanges[4]); // Message fg
-        Assert.Equal(("Background", ConsoleColor.Black), mockConsole.ColorChanges[5]); // Message bg
-        Assert.Equal(("Foreground", MockConsole.DefaultForeground), mockConsole.ColorChanges[6]); // Restore fg
-        Assert.Equal(("Background", MockConsole.DefaultBackground), mockConsole.ColorChanges[7]); // Restore bg
+        Assert.Equal($"INFO: Test log message: 42{Environment.NewLine}", mockConsole.GetOutput());
+        Assert.Contains(("INFO", ConsoleColor.DarkGreen, ConsoleColor.Black), mockConsole.Writes);
+        Assert.Contains(
+            ("Test log message: 42", ConsoleColor.Cyan, ConsoleColor.Blue),
+            mockConsole.Writes
+        );
     }
 
     [Fact]

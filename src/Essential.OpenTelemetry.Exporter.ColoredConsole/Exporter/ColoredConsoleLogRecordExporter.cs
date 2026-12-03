@@ -15,9 +15,6 @@ namespace Essential.OpenTelemetry.Exporter;
 /// </remarks>
 internal sealed class ColoredConsoleLogRecordExporter : ColoredConsoleExporter<LogRecord>
 {
-    private const ConsoleColor MessageForeground = ConsoleColor.White;
-    private const ConsoleColor MessageBackground = ConsoleColor.Black;
-
     private static readonly string ExceptionIndent = new string(' ', 2);
     private static readonly char[] ExceptionSplitChars = new[] { '\r', '\n' };
     private static readonly PropertyInfo? SeverityProperty = typeof(LogRecord).GetProperty(
@@ -107,7 +104,7 @@ internal sealed class ColoredConsoleLogRecordExporter : ColoredConsoleExporter<L
                 if (!string.IsNullOrWhiteSpace(message))
                 {
                     console.Write(": ");
-                    console.WriteColor(message!, MessageForeground, MessageBackground);
+                    console.Write(message!);
                 }
 
                 console.WriteLine(string.Empty);
