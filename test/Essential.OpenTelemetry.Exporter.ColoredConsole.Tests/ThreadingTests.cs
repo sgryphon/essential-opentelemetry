@@ -53,10 +53,14 @@ public class ThreadingTests(ITestContextAccessor tc)
             c => c.StartsWith("Foreground:", StringComparison.Ordinal)
         );
         Assert.True(fgIndex >= 0, "Should have a Foreground color call");
-        Assert.True(calls.Length > fgIndex + 4, "Should have enough calls after Foreground");
-        Assert.StartsWith("Write:INFO", calls[fgIndex + 2], StringComparison.InvariantCulture);
-        Assert.StartsWith("Foreground:", calls[fgIndex + 3], StringComparison.InvariantCulture); // restore fg
-        Assert.StartsWith("Background:", calls[fgIndex + 4], StringComparison.InvariantCulture); // restore bg
+        Assert.True(calls.Length > fgIndex + 2, "Should have enough calls after Foreground");
+        Assert.Equal("Foreground:DarkGreen", calls[fgIndex]);
+        Assert.Equal("Write:INFO", calls[fgIndex + 1]);
+        Assert.Equal("Foreground:White", calls[fgIndex + 2]);
+        Assert.DoesNotContain(
+            calls,
+            call => call.StartsWith("Background:", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
